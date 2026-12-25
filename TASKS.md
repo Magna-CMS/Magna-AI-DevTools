@@ -15,7 +15,7 @@ the PR that completes it.
 - [x] Five skills in `resources/boost/skills/`
 - [x] Review pass: read every doc against a current core + SDK checkout; fix anything stale; bump version stamps. Acceptance: every cited path, class, signature and command verified to exist.
 - [x] `docs/README.md` index: one line per doc, grouped, so agents can pick the right file fast.
-- [ ] Examples: `examples/plugin/magna.json` (full annotated manifest), `examples/plugin/EntryClass.php` (entry class implementing 3–4 contracts), `examples/theme/theme.json`, `examples/sitekit/Section.php`.
+- [x] Examples: `examples/plugin/magna.json` (full annotated manifest), `examples/plugin/EntryClass.php` (entry class implementing 3–4 contracts), `examples/theme/theme.json`, `examples/sitekit/Section.php`.
 
 ### Package plumbing
 - [ ] Service provider `Magna\DevTools\DevToolsServiceProvider` (auto-discovered via `extra.laravel.providers`), no-op in Phase 1 except publishing docs path.
