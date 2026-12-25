@@ -16,6 +16,9 @@
         "php": "^8.3",
         "illuminate/support": "^13.0"
     },
+    "require-dev": {
+        "illuminate/view": "^13.0"
+    },
     "suggest": {
         "laravel/boost": "Installs the Magna guidelines and skills into your AI coding agent via php artisan boost:install.",
         "magna-cms/plugin-sdk": "The official SDK every Magna plugin builds against."
@@ -31,6 +34,17 @@
                 "Magna\\DevTools\\DevToolsServiceProvider"
             ]
         }
+    },
+    "scripts": {
+        "check": [
+            "@composer validate --strict --no-check-lock",
+            "@php bin/check-links.php",
+            "@php bin/check-skills.php",
+            "@php bin/check-guideline.php"
+        ]
+    },
+    "scripts-descriptions": {
+        "check": "Validate composer.json, Markdown links and the docs index, skill frontmatter, and that the Boost guideline renders unchanged."
     },
     "minimum-stability": "stable",
     "config": {

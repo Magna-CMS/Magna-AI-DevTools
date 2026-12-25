@@ -19,7 +19,7 @@ the PR that completes it.
 
 ### Package plumbing
 - [x] Service provider `Magna\DevTools\DevToolsServiceProvider` (auto-discovered via `extra.laravel.providers`), no-op in Phase 1 except publishing docs path.
-- [ ] CI workflow: `composer validate --strict`, markdown link check, SKILL.md frontmatter check (name + description present), Blade guideline renders.
+- [x] CI workflow: `composer validate --strict`, markdown link check, SKILL.md frontmatter check (name + description present), Blade guideline renders.
 - [ ] Tag `v0.1.0`; register package on Packagist (owner action: needs the Magna Packagist account).
 
 ### Distribution

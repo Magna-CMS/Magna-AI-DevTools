@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Package checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate composer.json
+        run: composer validate --strict --no-check-lock
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Lint PHP
+        run: find src bin examples -name '*.php' -print0 2>/dev/null | xargs -0 -r -n1 php -l
+
+      - name: Check Markdown links and docs index
+        run: php bin/check-links.php
+
+      - name: Check SKILL.md frontmatter
+        run: php bin/check-skills.php
+
+      - name: Check the Boost guideline renders
+        run: php bin/check-guideline.php
