@@ -1,0 +1,41 @@
+# Tasks
+
+Shared work queue. See PLAN.md for decisions and content rules. Tick a box in
+the PR that completes it.
+
+## Phase 1 — knowledge layer
+
+### Content
+- [x] Seed architecture, plugin-development, theme-development docs
+- [x] Seed subsystem references in `docs/reference/`
+- [x] Seed core-development docs
+- [x] Seed pitfalls catalogue
+- [x] Guideline `resources/boost/guidelines/core.blade.php`
+- [x] Five skills in `resources/boost/skills/`
+- [ ] Review pass: read every doc against a current core + SDK checkout; fix anything stale; bump version stamps. Acceptance: every cited path, class, signature and command verified to exist.
+- [ ] `docs/README.md` index: one line per doc, grouped, so agents can pick the right file fast.
+- [ ] Examples: `examples/plugin/magna.json` (full annotated manifest), `examples/plugin/EntryClass.php` (entry class implementing 3–4 contracts), `examples/theme/theme.json`, `examples/sitekit/Section.php`.
+
+### Package plumbing
+- [ ] Service provider `Magna\DevTools\DevToolsServiceProvider` (auto-discovered via `extra.laravel.providers`), no-op in Phase 1 except publishing docs path.
+- [ ] CI workflow: `composer validate --strict`, markdown link check, SKILL.md frontmatter check (name + description present), Blade guideline renders.
+- [ ] Tag `v0.1.0`; register package on Packagist (owner action: needs the Magna Packagist account).
+
+### Distribution
+- [ ] SDK copy: add `resources/boost/guidelines/core.blade.php` + `resources/boost/skills/` to `Magna-CMS/Magna-Plugin-SDK` (additive, no code change), plus a script in this repo `bin/sync-to-sdk.php` that copies them. Release as an SDK patch.
+- [ ] Core adoption: add `magna-cms/devtools` to core's `require-dev` (core's composer.json has local modifications on the owner's machine — the owner applies this change), then run `php artisan boost:install` in core and commit the generated agent config the project already tracks.
+- [ ] Pickup proof: in a fresh Laravel/Magna project that requires the SDK + this package directly, run `php artisan boost:install`; confirm both packages are listed under third-party guidelines/skills and the five skills land in the agent's skills directory. Record the output in the PR.
+
+## Phase 2 — MCP + installer
+- [ ] doc-lint script (see PLAN.md) + CI job against core main
+- [ ] MCP server skeleton on `laravel/mcp`, local-env only
+- [ ] Read-only tools: project_info, list_contracts (reflection), list_plugins, plugin_info, validate_plugin, plugin_doctor, theme_check, list_permissions, list_content_types, list_blocks, docs_search
+- [ ] Approval-required tools: scaffold_plugin, scaffold_theme_addon, enable_plugin, run_plugin_check
+- [ ] `magna:ai:install` installer with per-agent adapters (Claude Code, Cursor, Codex, Copilot, OpenCode)
+- [ ] Pest test suite for every tool (fixture plugin + theme)
+
+## Phase 3 — advanced
+- [ ] Capability registry design doc (owner review before code)
+- [ ] Reference starter plugin + theme, green in CI
+- [ ] Visual theme verification workflow skill
+- [ ] Release assistant

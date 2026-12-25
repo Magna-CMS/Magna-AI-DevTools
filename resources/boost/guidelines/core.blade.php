@@ -1,0 +1,22 @@
+## Magna CMS
+
+This project builds on Magna CMS (Laravel 13, Filament 5) — a CMS with a plugin SDK (`magna-cms/plugin-sdk`) and a theme system. Follow Magna's conventions, not generic Laravel or WordPress patterns.
+
+The full Magna knowledge pack is in `vendor/magna-cms/devtools/docs/`. Read the relevant file BEFORE writing code:
+
+- Architecture: `docs/architecture/overview.md`, `docs/architecture/extension-points.md`
+- Plugins: `docs/plugin-development/` (structure, manifest, lifecycle, routes-and-api, admin-panels, quality, packaging)
+- Themes: `docs/theme-development/` (structure, addons-and-kits)
+- Subsystem reference: `docs/reference/` (content and delivery, blocks/builder/themes, platform services, plugin runtime and distribution)
+- Core contributions: `docs/core-development/`
+- Known failure modes: `docs/pitfalls/common-errors.md`
+
+### Non-negotiable Magna rules
+
+- The user model is `Magna\Users\User`. Authorization is Magna's own `HasRoles` with dynamic permission strings — NOT Spatie. Authorize with `Gate::authorize('plugin.resource.action')`; no Policy classes.
+- Extend Magna only through SDK capability contracts (`Magna\Contracts\*`) implemented on the plugin's entry class (extends `Magna\Plugins\Plugin`). Never patch core for one plugin's needs.
+- Declare permissions, dependencies (`requires`), conflicts and compatibility (`compat.magna`) in `magna.json`. Never hand-roll boot ordering.
+- Admin-editable configuration goes in a typed Settings class (database-backed, `#[Secret]` for encrypted fields), not `.env`.
+- Controllers stay thin; errors are thrown, never union-returned; classes stay under 600 lines; every class declares `strict_types=1`.
+- Use Magna's CLI instead of hand-building: `magna:plugin:make`, `magna:plugin:validate --json`, `magna:plugin:doctor`, `magna:theme:check`, `magna:block:check`, `magna:type:make`, `magna:schema:sync`.
+- A task is done only when pint, phpstan and the full test suite pass — run them, report honestly, and fix code rather than gates.

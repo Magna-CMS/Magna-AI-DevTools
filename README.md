@@ -1,0 +1,66 @@
+# Magna AI DevTools
+
+Make your AI coding agent Magna-aware.
+
+Magna AI DevTools teaches AI coding agents — Claude Code, Cursor, Codex, GitHub
+Copilot and any other agent that reads AI guidelines or skills — how Magna CMS
+actually works: its plugin SDK, theme architecture, extension contracts,
+validation tools and quality conventions. With it installed, you can describe a
+plugin or theme in plain language and your agent builds it the Magna way,
+validates it with Magna's own tooling, and prepares it for distribution.
+
+## What you get
+
+- **AI documentation** (`docs/`) — Magna architecture, plugin development,
+  theme development and a catalogue of real-world pitfalls, written for AI
+  agents and grounded in the actual core and SDK implementation.
+- **Agent skills** (`resources/boost/skills/`) — task-focused instructions for
+  building, testing and publishing Magna plugins and themes.
+- **Boost guidelines** (`resources/boost/guidelines/`) — picked up
+  automatically by [Laravel Boost](https://github.com/laravel/boost) when this
+  package is a direct dependency of your project.
+
+## Install
+
+```bash
+composer require --dev magna-cms/devtools
+```
+
+With Laravel Boost (recommended):
+
+```bash
+composer require --dev laravel/boost
+php artisan boost:install
+```
+
+Boost's installer discovers the Magna guidelines and skills from this package
+(and from `magna-cms/plugin-sdk`) and writes them into your agent's
+configuration. Without Boost, point your agent at `docs/` directly — every file
+is plain Markdown.
+
+## Requirements
+
+| Component | Version |
+|---|---|
+| PHP | 8.3+ |
+| Magna CMS core | 1.7+ |
+| Magna Plugin SDK | 1.8+ |
+
+The documentation is version-stamped; each file states the core and SDK
+versions it was written against.
+
+## Roadmap
+
+- **Phase 1 (this release):** AI documentation, Boost guidelines, agent skills.
+- **Phase 2:** Magna Developer MCP server (hook/service/capability discovery,
+  structured validation reports) built on `laravel/mcp`, plus a
+  `magna:ai:install` one-command setup.
+- **Phase 3:** browser-based visual theme testing, marketplace release
+  assistance, capability registry integration.
+
+See [PLAN.md](PLAN.md) for the full architecture and [TASKS.md](TASKS.md) for
+the current work queue.
+
+## License
+
+MIT.

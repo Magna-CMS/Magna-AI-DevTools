@@ -1,0 +1,40 @@
+---
+name: magna-plugin-testing
+description: Write and run Pest tests for a Magna CMS plugin — feature tests for HTTP/API, permissions and Filament resources, lifecycle (enable/migrate/uninstall) tests, and the plugin quality gate. Use when adding tests to a Magna plugin, debugging a failing plugin test, or verifying a plugin change.
+---
+
+# Magna plugin testing
+
+Knowledge pack: `vendor/magna-cms/devtools/docs/` — see `reference/plugin-runtime-and-distribution.md` for the test helpers core provides.
+
+## Ground rules
+
+- Pest. Most tests are feature tests. Create with `php artisan make:test --pest <Name>` inside the plugin's `tests/`.
+- The suite runs on SQLite in-memory — always. Never point tests at a real database. Production is MySQL: anything driver-specific (index name length, JSON column behavior, collation) is invisible to the suite — test migrations against MySQL separately before release.
+- Use factories for models; check existing factory states before building data by hand.
+- Test the changed behavior and its important failure modes; no padding tests.
+
+## What to cover for a typical plugin
+
+1. **Authorization**: each management endpoint/resource denies a user without the permission (403) and allows one with it. Permissions are manifest strings — grant them through Magna's role API, not by mocking Gate.
+2. **Validation**: invalid input returns 422 with the field errors.
+3. **Not found**: unknown ids return the standard 404 JSON (`{"message":"X not found."}`).
+4. **Domain services**: unit-level behavior of services, including edge cases.
+5. **Lifecycle**: plugin enables cleanly (migrations run, permissions registered); uninstall `--purge` drops exactly the declared tables.
+6. **Contracts**: each capability method returns the expected class list/structure (e.g. `adminResources()`), and site-kit sections round-trip export → apply.
+7. **Personal data**: if `HandlesPersonalData` is implemented, export includes and erase removes the user's data.
+
+## Running
+
+```bash
+vendor/bin/pest plugins-dev/acme/enquiries/tests          # quick loop
+composer plugin-check -- acme/enquiries                    # gate: pint + phpstan + pest
+```
+
+A filtered run is for iteration only; before declaring done run the plugin's full suite — filtered runs can hide class-loading and cross-test issues.
+
+## Debugging failures
+
+- Class not found in tests but fine in the browser: autoload/discovery issue — run `php artisan magna:plugin:doctor`.
+- Test passes alone, fails in the full run: shared static state or fixed temp paths; isolate per test.
+- `config.php` cached: tests refuse to run while `bootstrap/cache/config.php` exists — `php artisan config:clear`.
