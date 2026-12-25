@@ -28,7 +28,7 @@ the PR that completes it.
 - [ ] Pickup proof: in a fresh Laravel/Magna project that requires the SDK + this package directly, run `php artisan boost:install`; confirm both packages are listed under third-party guidelines/skills and the five skills land in the agent's skills directory. Record the output in the PR.
 
 ## Phase 2 — MCP + installer
-- [ ] doc-lint script (see PLAN.md) + CI job against core main (seed: `bin/inventory.php`, `docs/COVERAGE.md`; still to do: the linter that checks cited paths/classes/commands and the CI job)
+- [x] doc-lint script (`bin/doc-lint.php`, `composer doc-lint`) + CI job against core release v1.7.6 (blocking) and core's default branch (advisory, `continue-on-error`)
 - [ ] MCP server skeleton on `laravel/mcp`, local-env only
 - [ ] Read-only tools: project_info, list_contracts (reflection), list_plugins, plugin_info, validate_plugin, plugin_doctor, theme_check, list_permissions, list_content_types, list_blocks, docs_search
 - [ ] Approval-required tools: scaffold_plugin, scaffold_theme_addon, enable_plugin, run_plugin_check

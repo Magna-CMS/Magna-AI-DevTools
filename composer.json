@@ -41,10 +41,12 @@
             "@php bin/check-links.php",
             "@php bin/check-skills.php",
             "@php bin/check-guideline.php"
-        ]
+        ],
+        "doc-lint": "@php bin/doc-lint.php"
     },
     "scripts-descriptions": {
-        "check": "Validate composer.json, Markdown links and the docs index, skill frontmatter, and that the Boost guideline renders unchanged."
+        "check": "Validate composer.json, Markdown links and the docs index, skill frontmatter, and that the Boost guideline renders unchanged.",
+        "doc-lint": "Check cited paths, classes and magna:* commands against reference checkouts: composer doc-lint -- <core> [--sdk=<dir>] [--pages=<dir>] [--json]. Not part of check (needs checkouts)."
     },
     "minimum-stability": "stable",
     "config": {

@@ -66,6 +66,20 @@ php artisan vendor:publish --tag=magna-devtools-docs
 This writes them to `docs/magna-devtools/`. Re-run it after upgrading the
 package to refresh them.
 
+## Checking the docs against core
+
+`bin/doc-lint.php` checks that the paths, `Magna\...` classes and `magna:*`
+commands the docs, guideline and skills cite exist in a core checkout (and, when
+given, the Plugin SDK and Pages checkouts):
+
+```bash
+composer doc-lint -- ../Magna --sdk=../Magna-Plugin-SDK --pages=../Magna-Pages
+```
+
+It exits 1 on any miss and prints `file:line: kind: citation (reason)`; `--json`
+gives a machine-readable report. A line can exempt a deliberately false citation
+with `<!-- doc-lint-ignore: <citation> -->`. CI runs it against core v1.7.6.
+
 ## Roadmap
 
 - **Phase 1 (this release):** AI documentation, Boost guidelines, agent skills.
