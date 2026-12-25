@@ -1,6 +1,8 @@
 # Coverage matrix — Magna feature → documentation
 
-> Written against Magna core 1.7.x (SDK 1.9.x). Rows derive from `php bin/inventory.php <core>` (commands, routes, permissions, settings, events, jobs, schedule, admin, SDK, config) plus a manual feature checklist.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
+
+Rows derive from `php bin/inventory.php <core>` (commands, routes, permissions, settings, events, jobs, schedule, admin, SDK, config) plus a manual feature checklist.
 
 Status: **covered** = a doc states exact signatures/shapes and a "Rules for agents" section reaches it; **thin** = mentioned but incomplete or no catalogue; **missing** = no doc. `Before` is the status at the start of the coverage audit (seed content only); `Now` is the current status. Paths are relative to `docs/`.
 
@@ -32,7 +34,7 @@ Re-verify with: `php bin/inventory.php <core-checkout> --out=inventory.json`, th
 |---|---|---|---|
 | Full `magna:*` command reference (signatures, options) | reference/cli-commands.md | thin | covered |
 | Plugin commands (`magna:plugin:*`) | reference/plugin-runtime-and-distribution.md §6, reference/cli-commands.md | covered | covered |
-| Plugin-shipped commands (blog, docs, seo, defence, pages) | reference/cli-commands.md, reference/first-party-plugins/*.md | missing | covered |
+| Plugin-shipped commands (blog, docs, seo, pages) | reference/cli-commands.md, reference/first-party-plugins/*.md | missing | covered |
 
 ## HTTP API
 | Feature | Doc | Before | Now |
@@ -101,12 +103,12 @@ The core admin screens (users, roles, media, audit log, backups, system info, th
 |---|---|---|---|
 | pages (page builder, site kits) | reference/first-party-plugins/pages.md | missing | covered |
 | forms | reference/first-party-plugins/forms.md | missing | covered |
-| plugin-manager | reference/first-party-plugins/plugin-manager.md | missing | covered |
+| plugin-manager | not public (proprietary); reference/first-party-plugins/plugin-manager.md is a stub | missing | out of scope |
 | blog | reference/first-party-plugins/blog.md | missing | covered |
 | docs | reference/first-party-plugins/docs.md | missing | covered |
 | seo | reference/first-party-plugins/seo.md | missing | covered |
 | message-lite | reference/first-party-plugins/message-lite.md | missing | covered |
-| defence | reference/first-party-plugins/defence.md | thin | covered |
+| defence | not public (proprietary); reference/first-party-plugins/defence.md is a stub | thin | out of scope |
 | Marketplace hub server | not part of the public toolkit (the client side is in reference/plugin-runtime-and-distribution.md §8) | missing | out of scope |
 
 ## Process, core and pitfalls
@@ -120,8 +122,8 @@ Computed by `grep -c` over the Before/Now columns of the tables above (rows with
 
 | Status | Before | Now |
 |---|---|---|
-| covered | 20 | 61 |
-| thin | 25 | 1 |
-| missing | 17 | 0 |
+| covered | 20 | 59 |
+| thin | 24 | 1 |
+| missing | 16 | 0 |
 
-The single remaining `thin` row (core admin screen catalogue) carries a written reason above. `missing` is zero; the private marketplace hub server is excluded as out of scope.
+The single remaining `thin` row (core admin screen catalogue) carries a written reason above. `missing` is zero; the marketplace hub server and the proprietary `defence` and `plugin-manager` plugins are out of scope.
