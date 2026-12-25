@@ -57,6 +57,12 @@ Boost only discovers packages that are direct dependencies of your project
 ignored. Without Boost, point your agent at `docs/` directly — every file is
 plain Markdown.
 
+`magna-cms/plugin-sdk` also ships a generated copy of the same guideline and
+skills (from the SDK release that adds `resources/boost/`), so projects that
+require only the SDK are covered too. If your project requires both packages
+directly, tick only `magna-cms/devtools`: selecting both installs the skills
+once but adds the guideline to your agent's instructions twice.
+
 ## Requirements
 
 | Component | Version |
