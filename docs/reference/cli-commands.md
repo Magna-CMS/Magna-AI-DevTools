@@ -1,6 +1,6 @@
 # CLI Reference — every `magna:*` and first-party plugin command
 
-> Written against Magna core 1.7.x (SDK 1.9.x). Generated from `php bin/inventory.php <core>`; Source of truth: `src/Magna/*/Console/`, plugin `Console/` directories, and the `Command::$signature` of each class.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26); plugin commands against Pages 0.9.4-alpha, Blog 1.7.3, Docs 1.3.4, SEO 1.3.1. Source of truth: `src/Magna/*/Console/`, plugin `src/Console/` or `src/Commands/` directories, and each class's `$signature`.
 
 Run everything with `php artisan <command>`. Arguments in `[brackets]` are optional, `name*` is an array, an option ending in `=` takes a value. Run `php artisan <command> --help` for the authoritative option text on your checkout. Laravel's own commands (`migrate`, `queue:work`, `schedule:run`, `storage:link`, `optimize:clear`) are not repeated here.
 
@@ -35,7 +35,7 @@ Run everything with `php artisan <command>`. Arguments in `[brackets]` are optio
 | `magna:core:resume` |  |  | Finish a switched core update under the new code, or clear one that stopped early | core |
 | `magna:core:rollback` | [run] |  | Rename the previous release back over a switched core update | core |
 | `magna:core:status` |  | --config | Show the running core version, the recorded delivery, and any unfinished update | core |
-| `magna:licensing:verify` |  |  | Re-verify this site's licences and enforce any that have ended | core |
+| `magna:licensing:verify` |  |  | Re-verify this site's licences | core |
 | `magna:media:reconvert` |  | --preset= --id= | Re-queue conversion jobs for existing media items. | core |
 | `magna:notifications:prune` |  | --days= | Delete read bell notifications older than the retention window | core |
 | `magna:panel:path` |  | --root --admin | Show, or move, the path the admin panel answers on | core |
@@ -59,7 +59,7 @@ Run everything with `php artisan <command>`. Arguments in `[brackets]` are optio
 | `magna:schema:export` |  | --dir= --force | Export database-defined content types to JSON schema files. | core |
 | `magna:schema:sync` |  | --allow-destructive | Apply schema changes to the live database. | core |
 | `magna:type:make` | handle | --displayName= --localizable --draftable | Scaffold a new content type schema file at schemas/{handle}.json | core |
-| `magna:updater:check` |  |  | Check in with Update Manager for core and plugin updates | core |
+| `magna:updater:check` |  |  | Check for core and plugin updates | core |
 | `magna:webhooks:prune-deliveries` |  | --days= | Delete webhook delivery log entries older than the retention window | core |
 
 ### Notes on core commands (verified in the command classes)
@@ -122,24 +122,9 @@ These exist only while the plugin is enabled. Deep detail per plugin lives in `f
 
 ### `defence`
 
-| Command | Arguments | Options | Description | Origin |
-|---|---|---|---|---|
-| `magna:defence:audit-snapshot` |  |  | Record a daily snapshot of the security-audit score | plugin:defence |
-| `magna:defence:baseline` |  |  | Capture a file-integrity baseline of executable files | plugin:defence |
-| `magna:defence:baseline-scan` |  |  | Check the last hour against the learned event-rate baseline | plugin:defence |
-| `magna:defence:cve-scan` |  |  | Check installed packages for known vulnerabilities (composer audit) | plugin:defence |
-| `magna:defence:digest` |  |  | Email a summary of Magna Defence security events (daily or weekly) | plugin:defence |
-| `magna:defence:disable` |  |  | Turn Magna Defence captcha off (database setting) | plugin:defence |
-| `magna:defence:enable` |  |  | Turn Magna Defence captcha on | plugin:defence |
-| `magna:defence:hub-report` |  |  | Send a signed security summary of this install to the central hub | plugin:defence |
-| `magna:defence:purge-events` |  |  | Delete Magna Defence events past their retention window | plugin:defence |
-| `magna:defence:reputation-refresh` |  |  | Refresh the IP reputation feed | plugin:defence |
-| `magna:defence:scan` |  |  | Scan executable files against the integrity baseline | plugin:defence |
-| `magna:defence:status` |  |  | Show the current Magna Defence captcha configuration | plugin:defence |
-| `magna:defence:test-captcha` | surface |  | Report whether captcha would challenge a given surface | plugin:defence |
-| `magna:defence:unban` | [ip] | --all | Lift Magna Defence auto-response IP bans | plugin:defence |
+The non-public `defence` plugin adds commands of its own; they are not documented here.
 
-`magna:pages:e2e-user`, `magna:pages:prune-fixtures` and `magna:pages:demo` exist for the page builder's own test suite and demo site: do not run them on a production site. `forms`, `plugin-manager` and `message-lite` register no CLI commands in 1.7.x.
+`magna:pages:e2e-user`, `magna:pages:prune-fixtures` and `magna:pages:demo` exist for the page builder's own test suite and demo site: do not run them on a production site. `forms` 0.4.1 and `message-lite` 1.3.0 register no CLI commands.
 
 ## Scheduled commands
 The scheduler runs only if the host calls `php artisan schedule:run` every minute. Core and plugin tasks are listed in `queues-scheduler-and-caching.md`.

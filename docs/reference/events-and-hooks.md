@@ -1,8 +1,8 @@
 # Events, hooks and webhooks
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26); plugin events checked against Pages 0.9.4-alpha, Blog 1.7.3, SEO 1.3.1, message-lite 1.3.0.
 
-What a plugin can listen to (Laravel events dispatched by core and first-party plugins), which SDK "hook" contracts exist, and the outbound webhook system (event keys, payload envelope, signature, retries, SSRF guard, management API). Queues, scheduler and caches are in [queues-scheduler-and-caching.md](queues-scheduler-and-caching.md). Contract detail is in [../architecture/extension-points.md](../architecture/extension-points.md); the management HTTP API is in [http-api.md](http-api.md).
+What a plugin can listen to (Laravel events dispatched by core and first-party plugins), which SDK "hook" contracts exist, and the outbound webhook system (event keys, payload envelope, signature, retries, SSRF guard, management API). Queues, scheduler and caches are in [queues-scheduler-and-caching.md](queues-scheduler-and-caching.md). Contract detail is in [../architecture/extension-points.md](../architecture/extension-points.md); the management HTTP API is in [http-api-management.md](http-api-management.md).
 
 Source of truth: `src/Magna/Content/Events`, `Media/Events`, `Settings/Events`, `Frontend/Events`, `Updater/Events`, `Delivery/DeliveryServiceProvider.php`, `Delivery/Listeners`, `Audit/AuditServiceProvider.php`, `Webhooks/*`, `Management/Controllers/Webhook*Controller.php`, `Management/routes/api.php`, SDK `src/Contracts`, `src/Plugins/Plugin.php`.
 
@@ -10,7 +10,7 @@ Source of truth: `src/Magna/Content/Events`, `Media/Events`, `Settings/Events`, 
 
 All events below are plain Laravel events. **Every listener documented here runs synchronously** inside the request/command that dispatched the event (no core listener implements `ShouldQueue`). Heavy work done by a listener (webhook delivery, edge purge) is itself queued as a job by the listener. Do not do slow work in a listener; dispatch a job.
 
-### 1.1 Inventory (generated)
+### 1.1 Inventory
 
 | Event | Constructor payload | Origin |
 |---|---|---|
@@ -26,8 +26,6 @@ All events below are plain Laravel events. **Every listener documented here runs
 | `Magna\Settings\Events\SettingsSaved` | `string $group` | core |
 | `Magna\Updater\Events\CoreUpdateFailed` | `string $from`, `string $to`, `string $reason`, `bool $rolledBack` | core |
 | `Magna\Updater\Events\CoreUpdated` | `string $from`, `string $to` | core |
-| `Magna\Defence\Events\CaptchaFailed` | `string $surface`, `string $provider`, `?string $ip`, `array $errorCodes`, `?string $hostname`, `?string $action`, `string $type`, `string $severity`, `?string $identity` | plugin:defence |
-| `Magna\Defence\Events\CaptchaPassed` | `string $surface`, `string $provider`, `?string $ip`, `?string $hostname`, `?string $action` | plugin:defence |
 | `Magna\Seo\Events\SubjectChanged` | `string $url`, `string $source` | plugin:seo |
 | `Magna\MessageLite\Events\MessageCreated` | `string $conversationId`, `string $messageId`, `array $message` | plugin:message-lite |
 | `Magna\MessageLite\Events\MessageEdited` | `string $conversationId`, `array $message` | plugin:message-lite |
@@ -36,24 +34,25 @@ All events below are plain Laravel events. **Every listener documented here runs
 | `Magna\MessageLite\Events\ReadCursorAdvanced` | `string $conversationId`, `string $userId`, `string $lastReadAt` | plugin:message-lite |
 | `Magna\MessageLite\Events\UserTyping` | `string $conversationId`, `string $userId`, `?string $userName` | plugin:message-lite |
 
-(The inventory also lists `Magna\Defence\Events\DefenceEventRecorder` and `DefenceWebhookEvents`; these are not events — a recorder service and a key map. Ignore them as listen targets.)
+The non-public `defence` plugin also dispatches events of its own; they are not documented here.
+
+The message-lite events are also broadcast events (`ShouldBroadcast`; `UserTyping` is `ShouldBroadcastNow`).
 
 ### 1.2 When each is dispatched and who consumes it
 
 | Event | Dispatched by | Core/plugin listeners |
 |---|---|---|
-| `EntryCreated` | `Content\EntryManager` — create (`:77`) and translation create (`:387`) | `WebhookEventSubscriber` (→ `entry.created`) |
-| `EntryUpdated` | `EntryManager` — update (`:134`) and revision restore (`:332`) | `DeliveryCacheInvalidator`, `WebhookEventSubscriber`, Pages plugin page-cache purge |
-| `EntryPublished` | `EntryManager` — create-as-published (`:80`), publish (`:175`), scheduled/derived publish (`:454`) | `DeliveryCacheInvalidator`, `WebhookEventSubscriber`, Pages plugin page-cache purge |
-| `EntryUnpublished` | `EntryManager::unpublish` (`:190`) | same three consumers |
-| `EntryDeleted` | `EntryManager` delete (`:247`; payload is a copy of the entry) | same three consumers |
+| `EntryCreated` | `Content\EntryManager` — create (`:77`) and translation create (`:387`) | `WebhookEventSubscriber` (→ `entry.created`), SEO `PurgeGeneratedFiles` |
+| `EntryUpdated` | `EntryManager` — update (`:134`) and revision restore (`:332`) | `DeliveryCacheInvalidator`, `WebhookEventSubscriber`, Pages plugin page-cache purge, SEO `PurgeGeneratedFiles` + `PingIndexNow` |
+| `EntryPublished` | `EntryManager` — create-as-published (`:80`), publish (`:175`), scheduled/derived publish (`:454`) | `DeliveryCacheInvalidator`, `WebhookEventSubscriber`, Pages plugin page-cache purge, SEO `PurgeGeneratedFiles` + `PingIndexNow` + `WarnOnWeakPublish` |
+| `EntryUnpublished` | `EntryManager::unpublish` (`:190`) | same consumers as `EntryUpdated` |
+| `EntryDeleted` | `EntryManager` delete (`:247`; payload is a copy of the entry) | same consumers as `EntryUpdated` |
 | `MediaCreated` / `MediaDeleted` | `Management\Controllers\MediaController` store (`:61`) / destroy (`:93`) — **the only dispatch sites found in `src/`**; verify before assuming admin-panel uploads fire them | `DeliveryCacheInvalidator`, `WebhookEventSubscriber` |
-| `SettingsSaved` | `Settings\SettingsRepository::persist()` (`:74`) — the single write path of every typed settings class, so any screen/command/job that saves settings fires it. Carries the group name only, never values (read them from the typed class) | Pages plugin (flushes page cache for groups `general`, `theme`, `seo`) |
-| `PublicContentChanged` | Core `Frontend\RenderedOutputRefresher::outputChanged()` (`::all()`, after a theme/plugin file install/update/switch); plugins dispatch it for their own content (blog does) | Pages plugin page cache (`PurgePageCache::handlePublicContentChanged`) |
+| `SettingsSaved` | `Settings\SettingsRepository::persist()` (`:74`) — the single write path of every typed settings class, so any screen/command/job that saves settings fires it. Carries the group name only, never values (read them from the typed class) | Pages plugin (flushes page cache for groups `general`, `theme`, `seo`); SEO plugin (purges generated files for its own group) |
+| `PublicContentChanged` | Core `Frontend\RenderedOutputRefresher::outputChanged()` (`::all()`, after a theme/plugin file install/update/switch); plugins dispatch it for their own content (blog does; SEO does after an SEO override or setting changes) | Pages plugin page cache (`PurgePageCache::handlePublicContentChanged`) |
 | `PublicUrlsMoved` | Plugins that change public URLs (blog: category/post slug, permalink settings) | Pages plugin `RecordMovedUrlRedirects` |
 | `CoreUpdated` | `Plugins\PluginUpgradeHooks` (`:64`), once per update after every enabled plugin's `upgrade()` ran; a repair re-apply fires it with `from === to` | none in core |
 | `CoreUpdateFailed` | `Updater\Run\RunRollback` (`rolledBack: true`) and `Updater\Run\UpdateFinalizer` (`rolledBack: false`) | `Updater\Listeners\NotifyCoreUpdateFailed` (registered with `Event::listen` in `UpdaterServiceProvider`) |
-| `CaptchaFailed` | Defence `Captcha\TurnstileProvider` (3 sites) | Defence `RecordCaptchaOutcome` |
 | `SubjectChanged` | Blog `Seo\PostSeoMeta` (guarded by `class_exists`); any content plugin | SEO `PingIndexNow`, `PurgeGeneratedFiles` |
 | `MessageCreated` | Message Lite `Services\MessageService::publish()` (`:109`) | Message Lite `QueueMessageDeliveries` (queues push/email jobs) |
 
@@ -86,18 +85,18 @@ public function handle(\Magna\Content\Events\EntryPublished $event): void
 }
 ```
 
-`listen()` is a thin wrapper over `app('events')->listen()`. `Event::listen(Event::class, [Class::class, 'method'])` and `Event::subscribe(Subscriber::class)` (a class with `subscribe(Dispatcher $events): array`, as `WebhookEventSubscriber` does) work equally; Pages and Defence use both styles. Rules:
+`listen()` is a thin wrapper over `app('events')->listen()`. `Event::listen(Event::class, [Class::class, 'method'])` and `Event::subscribe(Subscriber::class)` (a class with `subscribe(Dispatcher $events): array`, as `WebhookEventSubscriber` does) work equally. Rules:
 
 - Register in `boot()`, not `register()`.
-- Never call `Event::forget(...)` on core events. `PluginSecurityGuard` snapshots whether the core `Illuminate\Auth\Events\Login` / `Failed` listeners are still registered before and after plugin boot and reverts removal.
+- Never call `Event::forget(...)` on core events.
 - A dispatch of a first-party plugin's event (e.g. `SubjectChanged`) from another plugin must be guarded with `class_exists(...)` because the owning plugin may be absent.
 
 ## 2. Framework events Magna listens to or dispatches
 
 | Event | Magna side | Detail |
 |---|---|---|
-| `Illuminate\Auth\Events\Login` | Listener `Audit\Listeners\RecordLoginSuccess` (`Event::listen` in `AuditServiceProvider`) | Records the login in the audit log. Defence plugin additionally listens (`AlertOnNewSignIn`). |
-| `Illuminate\Auth\Events\Failed` | Listener `Audit\Listeners\RecordLoginFailure`; also **dispatched** by `Auth\Http\Controllers\TwoFactorChallengeController` (`:95`, credentials array `['email' => …, 'two_factor' => true]`) when a 2FA challenge fails | Defence plugin listens (`AlertOnFailedSurge`, `DetectCredentialStuffing`). |
+| `Illuminate\Auth\Events\Login` | Listener `Audit\Listeners\RecordLoginSuccess` (`Event::listen` in `AuditServiceProvider`) | Records the login in the audit log. |
+| `Illuminate\Auth\Events\Failed` | Listener `Audit\Listeners\RecordLoginFailure`; also **dispatched** by `Auth\Http\Controllers\TwoFactorChallengeController` (`:95`, credentials array `['email' => …, 'two_factor' => true]`) when a 2FA challenge fails |
 | `Illuminate\Auth\Events\Registered` | Dispatched by `RegisterController` | No core listener found. |
 | `Illuminate\Auth\Events\Verified` | Dispatched by `EmailVerificationController` | No core listener found. |
 | `Illuminate\Auth\Events\PasswordReset` | Dispatched by `ResetPasswordController` | No core listener found. |
@@ -106,7 +105,7 @@ Prefer these framework events over wrapping the auth controllers when a plugin n
 
 ## 3. SDK hook contracts (index)
 
-Interfaces in `Magna\Contracts\` that a plugin entry class implements; core calls them at the matching lifecycle point. Detail, signatures and wiring: [../architecture/extension-points.md](../architecture/extension-points.md) and [plugin-runtime-and-distribution.md](plugin-runtime-and-distribution.md). Verified against the SDK `sdk` inventory (1.9.x).
+Interfaces in `Magna\Contracts\` that a plugin entry class implements; core calls them at the matching lifecycle point. Detail, signatures and wiring: [../architecture/extension-points.md](../architecture/extension-points.md) and [plugin-runtime-and-distribution.md](plugin-runtime-and-distribution.md).
 
 | Contract | Method(s) | Hooks |
 |---|---|---|
@@ -130,7 +129,7 @@ Interfaces in `Magna\Contracts\` that a plugin entry class implements; core call
 | `ProvidesFrontendPages` | `frontendPages(): array` | Public pages mounted by the Pages plugin |
 | `HandlesPersonalData` | `exportPersonalData(Authenticatable $user): array`, `erasePersonalData(Authenticatable $user): void` | GDPR export/erase |
 
-Other SDK types that are *not* hooks: `CaptchaProvider` (+ `CaptchaAttempt`, `CaptchaResult`, `CaptchaKeypair`, `NullCaptcha`, `Testing\FakeCaptcha`), `Nav\NavGroup`/`NavItem`, `Plugins\Plugin`/`Manifest`/`ManifestValidator`/`DependencyResolver`. `docs/architecture/extension-points.md` lists only 11 contracts in its table (header says SDK 1.8); the 19 above are the SDK 1.9 set.
+Other SDK types that are *not* hooks: `CaptchaProvider` (+ `CaptchaAttempt`, `CaptchaResult`, `CaptchaKeypair`, `NullCaptcha`, `Testing\FakeCaptcha`), `Nav\NavGroup`/`NavItem`, `Plugins\Plugin`/`Manifest`/`ManifestValidator`/`DependencyResolver`.
 
 ## 4. Webhooks
 
@@ -151,7 +150,7 @@ Outbound HTTP POSTs to subscriber URLs when events happen. Source: `src/Magna/We
 | `blog.post.updated` | `post_id`, `slug`, `status`, `title` | Blog plugin (not for autosaves) |
 | `blog.post.deleted` | `post_id`, `slug` | Blog plugin |
 
-Defence plugin keys (payload: `type`, `severity`, `surface`, `ip_hash` — hashes only, never raw IP/email): `defence.attack_detected`, `defence.ip_blocked`, `defence.firewall_blocked`, `defence.new_device`, `defence.exfil_mass_read`, `defence.exfil_export`, `defence.enumeration`, `defence.admin_action`, `defence.scrape_enumeration`, `defence.honeypot`, `defence.credential_stuffing`, `defence.session_anomaly`, `defence.autoblock`, `defence.reputation_hit`, `defence.exfil_canary`. Defence fires only high-signal types (captcha failures and learning-mode firewall entries are not sent).
+The non-public `defence` plugin adds webhook keys of its own (`defence.*`); they are not documented here.
 
 `WebhookController::CORE_EVENTS` lists the seven core keys. Subscriptions are matched by exact string at fire time, so use the exact event key.
 
@@ -164,7 +163,7 @@ Defence plugin keys (payload: `type`, `severity`, `surface`, `ip_hash` — hashe
 $this->webhooks->fire('acme.widget.created', ['widget_id' => $widget->id, 'name' => $widget->name]);
 ```
 
-`WebhookDispatcher::fire(string $eventKey, array $data): void` loads all `active = true` subscriptions, skips those whose `events` array does not contain the key (`subscribesTo`, strict `in_array`), creates one `WebhookDelivery` row per match (`status = pending`, `attempts = 0`, payload = `$data` merged with `event` and `timestamp` — **these two keys override same-named keys in `$data`**) and queues `Webhooks\Jobs\DispatchWebhookJob` with the delivery id. Do not put secrets or PII in `$data`: it is stored in `webhook_deliveries.payload` and returned by nothing public, but is sent to every subscriber.
+`WebhookDispatcher::fire(string $eventKey, array $data): void` loads all `active = true` subscriptions, skips those whose `events` array does not contain the key (`subscribesTo`, strict `in_array`), creates one `WebhookDelivery` row per match (`status = pending`, `attempts = 0`, payload = `$data` merged with `event` and `timestamp` — **these two keys override same-named keys in `$data`**) and queues `Webhooks\Jobs\DispatchWebhookJob` with the delivery id. Do not put secrets or PII in `$data`: it is stored in `webhook_deliveries.payload` and sent to every matching subscriber.
 
 ### 4.3 Delivery request (exact)
 
@@ -219,7 +218,7 @@ Rules for receivers: verify against the raw bytes (not re-encoded JSON); compare
 
 ### 4.7 Management API
 
-Under `/api/v1/manage` (middleware `magna.api:management`, management bearer token), every action requires `Gate::authorize('webhooks.manage')`. Full request/response conventions: [http-api.md](http-api.md).
+Under `/api/v1/manage` (middleware `magna.api:management`; use a management bearer token, since API-key pairs have no user and fail the gate), every action requires `Gate::authorize('webhooks.manage')`. Full request/response conventions: [http-api-management.md](http-api-management.md).
 
 | Method + URI | Controller@action | Notes |
 |---|---|---|

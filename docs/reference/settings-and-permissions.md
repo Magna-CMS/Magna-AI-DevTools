@@ -1,6 +1,8 @@
 # Settings, Permissions and Config Catalogue
 
-> Written against Magna core 1.7.x (SDK 1.9.x). Generated from `php bin/inventory.php <core>`; Source of truth: `src/Magna/Settings/*Settings.php`, plugin `Settings/` directories, `src/Magna/Auth/PermissionRegistry.php`, `database/seeders/RoleSeeder.php`, `src/Magna/Config/defaults/`.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26), Pages 0.9.4-alpha, Forms 0.4.1, Blog 1.7.3, Docs 1.3.4, SEO 1.3.1, message-lite 1.3.0.
+
+Source of truth: `src/Magna/Settings/*Settings.php`, plugin `Settings/` directories, `src/Magna/Auth/PermissionRegistry.php`, `database/seeders/RoleSeeder.php`, `src/Magna/Config/defaults/`.
 
 This page is the *catalogue*: what exists. How to define and use a Settings class or permission is in `platform-services.md` (Settings, Auth sections) — read that first when writing code.
 
@@ -23,7 +25,7 @@ Rules that apply to every class:
 | `connected` | bool | false |  |  |
 | `accountName` | ?string | NULL |  | Cached for display only — the source of truth is the Magna Account Centre. |
 | `accountEmail` | ?string | NULL |  |  |
-| `token` | ?string | '[secret]' | yes | Bearer token presented on every authenticated call to Update Manager's account endpoints. |
+| `token` | ?string | '[secret]' | yes | Account connection token, managed by core. |
 | `connectedAt` | ?string | NULL |  |  |
 
 #### `Magna\Admin\PanelSettings` — group `panel` (core)
@@ -31,12 +33,6 @@ Rules that apply to every class:
 | Field | Type | Default | Secret | Note |
 |---|---|---|---|---|
 | `admin_prefix` | bool | false |  | True when the panel answers at /admin and "/" belongs to the site. |
-
-#### `Magna\Licensing\LicenseSettings` — group `license` (core)
-
-| Field | Type | Default | Secret | Note |
-|---|---|---|---|---|
-| `entries` | ?string | '[secret]' | yes | JSON map of product slug => cached licence entry. See LicenseStore. |
 
 #### `Magna\Settings\ApiSettings` — group `api` (core)
 
@@ -73,8 +69,8 @@ Rules that apply to every class:
 | `include_database` | bool | true |  |  |
 | `include_files` | bool | true |  |  |
 | `include_config` | bool | true |  |  |
-| `notify_emails` | array | '[array(0)]' |  |  |
-| `excluded_tables` | array | '[array(0)]' |  |  |
+| `notify_emails` | array | [] |  |  |
+| `excluded_tables` | array | [] |  |  |
 
 #### `Magna\Settings\ContentSettings` — group `content` (core)
 
@@ -104,9 +100,9 @@ Rules that apply to every class:
 
 | Field | Type | Default | Secret | Note |
 |---|---|---|---|---|
-| `available_locales` | array | '[array(1)]' |  | All locale codes the site supports, e.g. ['en', 'fr', 'de']. |
+| `available_locales` | array | ['en'] |  | All locale codes the site supports, e.g. ['en', 'fr', 'de']. |
 | `fallback_locale` | string | 'en' |  | Locale to fall back to when requested content is missing in the |
-| `rtl_locales` | array | '[array(0)]' |  | Locale codes that use right-to-left text direction, e.g. ['ar', 'he']. |
+| `rtl_locales` | array | [] |  | Locale codes that use right-to-left text direction, e.g. ['ar', 'he']. |
 
 #### `Magna\Settings\MailSettings` — group `mail` (core)
 
@@ -205,8 +201,8 @@ Rules that apply to every class:
 | `front_description` | ?string | NULL |  |  |
 | `front_layout` | string | 'list' |  | 'list' (one column of posts) or 'magazine' (lead stories, category sections, latest grid). |
 | `autosave_interval` | int | 5 |  |  |
-| `custom_fonts` | array | '[array(0)]' |  | User-uploaded fonts available in the editor's font pickers. Each entry: |
-| `public_meta` | array | '[array(0)]' |  | Meta keys exposed through the delivery API. Custom fields are private by |
+| `custom_fonts` | array | [] |  | User-uploaded fonts available in the editor's font pickers. Each entry: |
+| `public_meta` | array | [] |  | Meta keys exposed through the delivery API. Custom fields are private by |
 | `default_category_id` | ?int | NULL |  |  |
 | `allow_empty_excerpt` | bool | true |  |  |
 | `generate_reading_time` | bool | true |  |  |
@@ -226,112 +222,7 @@ Rules that apply to every class:
 | `og_image_path` | string | '' |  | Path to the share image (public disk) used for og:image / twitter:image |
 | `copyright_text` | string | '' |  | Copyright / footer text shown on the left of the docs footer. Empty = hidden. |
 | `show_credit` | bool | true |  | Whether the footer shows the "Made with Magna Docs" credit link. On by |
-| `editor_roles` | array | '[array(0)]' |  | Role handles that are allowed to create / edit docs pages. |
-
-#### `Magna\Defence\DefenceSettings` — group `defence` (plugin:defence)
-
-| Field | Type | Default | Secret | Note |
-|---|---|---|---|---|
-| `captcha_enabled` | bool | false |  | Master switch. Off = captcha never blocks (the null-provider behaviour). |
-| `captcha_provider` | string | 'turnstile' |  | Active driver. Only 'turnstile' ships in v1. |
-| `captcha_admin_site_key` | string | '' |  | Admin-panel keypair — public site key, embedded in the widget. |
-| `captcha_admin_secret` | string | '[secret]' | yes | Admin-panel keypair — secret, server-side verification only. |
-| `captcha_portal_site_key` | string | '' |  | Portal/public keypair — public site key. |
-| `captcha_portal_secret` | string | '[secret]' | yes | Portal/public keypair — secret. |
-| `captcha_allowed_hostnames` | array | '[array(0)]' |  | Exact hostnames Cloudflare may report a solved widget on. The load-bearing |
-| `captcha_surfaces` | array | '[array(0)]' |  | Per-surface on/off, keyed by surface identifier (e.g. 'magna.admin.login'). |
-| `captcha_widget_mode` | string | 'managed' |  | Turnstile widget appearance: 'managed', 'invisible' or 'interaction-only'. |
-| `captcha_send_remoteip` | bool | false |  | Send the client IP to siteverify as `remoteip`. Off by default: behind a |
-| `event_retention_days` | int | 90 |  | Days a defence_events row is kept before the purge command deletes it. |
-| `ip_rules_enabled` | bool | false |  | Enforce the admin-login IP allow/deny lists below. |
-| `ip_allowlist` | array | '[array(0)]' |  | IPs and CIDR ranges (IPv4/IPv6) permitted to reach the admin login. When |
-| `ip_denylist` | array | '[array(0)]' |  | IPs and CIDR ranges always refused, checked before the allowlist. |
-| `geo_rules_enabled` | bool | false |  | Enforce the admin-login country allow/deny lists using a trusted edge |
-| `geo_country_header` | string | 'CF-IPCountry' |  | Request header carrying the ISO country code. Cloudflare sets CF-IPCountry. |
-| `geo_allowlist` | array | '[array(0)]' |  | ISO 3166-1 alpha-2 country codes permitted to reach the admin login. When |
-| `geo_denylist` | array | '[array(0)]' |  | ISO country codes always refused, checked before the allowlist. |
-| `geo_site_wide` | bool | false |  | Apply the DENYLIST to every request, not only the admin login. The |
-| `login_alerts_enabled` | bool | false |  | Email an account owner the first time a sign-in arrives from an address |
-| `attack_alerts_enabled` | bool | false |  | Alert the security address when failed sign-ins from one source cross the |
-| `attack_alert_threshold` | int | 10 |  | Failed attempts from one source, in five minutes, before one alert fires. |
-| `security_alert_email` | string | '' |  | Where attack alerts are sent. Blank = record the event but send no email. |
-| `digest_enabled` | bool | false |  | Email a daily roll-up of the event log to the security address. |
-| `integrity_enabled` | bool | false |  | Scan executable files against the baseline (scheduled daily). |
-| `integrity_paths` | array | '[array(2)]' |  | App-relative roots the scanner walks — kept to where an attacker actually |
-| `cve_enabled` | bool | false |  | Check installed packages against known-vulnerability advisories via |
-| `dlp_enabled` | bool | false |  | Watch where the app calls out; record requests to unapproved hosts. |
-| `dlp_mode` | string | 'learn' |  | 'learn' records an unapproved host but allows the call; 'enforce' blocks it. |
-| `dlp_allowlist` | array | '[array(0)]' |  | Hostnames the app is allowed to call. Matched on the host and its |
-| `hub_enabled` | bool | false |  | Send a daily security summary of this install to a central hub. |
-| `hub_url` | string | '' |  | Hub endpoint the signed summary is POSTed to. |
-| `hub_secret` | string | '[secret]' | yes | Shared secret the report is HMAC-signed with. |
-| `hub_site_id` | string | '' |  | Identifier for this install in the hub (e.g. the site domain). |
-| `login_guard_token` | string | '' |  | When set, the admin login page 404s unless the request carries |
-| `firewall_enabled` | bool | false |  | Inspect requests against the probe-path list and the rules below. |
-| `firewall_mode` | string | 'learn' |  | 'learn' records a match but allows the request; 'enforce' returns 403. |
-| `firewall_blocked_paths` | array | '[array(0)]' |  | Extra path substrings to flag, on top of the built-in probe list |
-| `firewall_blocked_agents` | array | '[array(0)]' |  | User-agent substrings to flag (case-insensitive) — bad bots and scanners. |
-| `exfil_enabled` | bool | false |  | Watch for a single identity (user or API token) reading an unusually large |
-| `exfil_models` | array | '[array(0)]' |  | Fully-qualified model classes to account reads for. Empty = the detector is |
-| `exfil_read_threshold` | int | 500 |  | Rows of a sensitive model one identity may read per window before an alert. |
-| `exfil_request_threshold` | int | 200 |  | Rows of a sensitive model in a single request before that request alerts. |
-| `exfil_window` | int | 300 |  | Accounting window, seconds. |
-| `exfil_enum_run` | int | 20 |  | Length of an ascending-ID run (per identity) that flags enumeration. |
-| `export_watch_enabled` | bool | false |  | Record every export/bulk-download as a high-signal event with a row count. |
-| `export_watch_paths` | array | '[array(0)]' |  | Path substrings that identify an export/download endpoint (case-insensitive), |
-| `query_watch_enabled` | bool | false |  | Watch database query timing. A query far slower than normal is the visible |
-| `query_slow_ms` | int | 2000 |  | A single query slower than this many milliseconds is flagged. |
-| `admin_audit_enabled` | bool | false |  | Mirror high-risk core audit-log actions as Defence events and webhooks. |
-| `admin_action_watch` | array | '[array(6)]' |  | Substrings of the core audit action name to treat as high-risk |
-| `scrape_enabled` | bool | false |  | Detect systematic content scraping by distinct-resource coverage — both |
-| `scrape_identity_threshold` | int | 300 |  | Distinct resources one identity may fetch per window before an alert. |
-| `scrape_global_threshold` | int | 2000 |  | Distinct resources served globally per window before an alert (distributed crawl). |
-| `scrape_window` | int | 3600 |  | Coverage window, seconds. |
-| `honeypot_enabled` | bool | false |  | Serve seeded trap paths; any hit is a near-zero-false-positive bot signal. |
-| `honeypot_paths` | array | '[array(0)]' |  | Trap paths (absolute, e.g. `/data-export-all`). Link them only from |
-| `credential_stuffing_enabled` | bool | false |  | Alert on the global failed-sign-in rate across all sources — catches "each |
-| `credential_stuffing_threshold` | int | 50 |  | Global failed sign-ins per window before one alert. |
-| `credential_stuffing_window` | int | 300 |  | Credential-stuffing window, seconds. |
-| `session_anomaly_enabled` | bool | false |  | Flag a session presenting from many distinct client IPs in a window, or a |
-| `session_ip_threshold` | int | 4 |  | Distinct client IPs on one session within the window before an alert. |
-| `session_window` | int | 1800 |  | Session-anomaly window, seconds. |
-| `traffic_enabled` | bool | false |  | Watch per-source request volume and flag bursts — the secondary layer for |
-| `traffic_mode` | string | 'learn' |  | 'learn' records a burst but never blocks (a mandatory shadow period so you |
-| `traffic_requests_per_window` | int | 300 |  | Requests from one source per window before the source is flagged. |
-| `traffic_distinct_urls_per_window` | int | 120 |  | Distinct URLs from one source per window before it is flagged. |
-| `traffic_window` | int | 60 |  | Traffic window, seconds. |
-| `traffic_escalation` | int | 3 |  | Consecutive flagged windows before an offender is challenged/banned (enforce). |
-| `rate_limit_enabled` | bool | false |  | Apply the per-path request limits below. |
-| `rate_limit_mode` | string | 'observe' |  | 'observe' records what would be limited without limiting; 'enforce' returns |
-| `rate_limit_rules` | array | '[array(0)]' |  | Rules as `pathSubstring\|limit\|windowSeconds` (e.g. `api/\|60\|60`). Matched |
-| `headers_enabled` | bool | false |  | Add the security response headers below to admin-panel responses. |
-| `header_frame_options` | string | '' |  | X-Frame-Options: '' (off), 'SAMEORIGIN' or 'DENY'. Off by default — DENY breaks legit embedding. |
-| `header_referrer_policy` | string | 'strict-origin-when-cross-origin' |  | Referrer-Policy value. Blank omits the header. |
-| `header_content_type_options` | bool | true |  | Send X-Content-Type-Options: nosniff (safe everywhere). |
-| `hsts_enabled` | bool | false |  | Send HSTS. Off by default and IRREVERSIBLE for its max-age once a browser |
-| `hsts_max_age` | int | 300 |  | HSTS max-age, seconds. Ramp up from a small value. |
-| `hsts_include_subdomains` | bool | false |  | Add includeSubDomains to HSTS. Do not enable until all subdomains are HTTPS. |
-| `security_txt_enabled` | bool | false |  | Serve /.well-known/security.txt so researchers can reach you. |
-| `security_txt_contact` | string | '' |  | Security contact (email or URL) published in security.txt. |
-| `composer_lock_hash` | string | '' |  | Pinned composer.lock hash; set by the baseline command, checked by the audit. |
-| `digest_frequency` | string | 'daily' |  | Security digest cadence: 'daily' or 'weekly' (weekly sends Mondays). |
-| `baseline_enabled` | bool | false |  | Learn the normal per-hour event rate and alert on deviation. Alert-only. |
-| `baseline_k` | float | 6 |  | Deviation multiplier (k) on the MAD band. Higher = less sensitive. |
-| `baseline_min_samples` | int | 4 |  | Minimum samples for a bucket before the baseline will fire. |
-| `baseline_hard_ceiling` | int | 0 |  | Absolute event-count ceiling that always alerts regardless of the learned band (0 = off). |
-| `reputation_enabled` | bool | false |  | Match the resolved client IP against a bring-your-own reputation feed and |
-| `reputation_feed_url` | string | '' |  | URL of a plain-text reputation feed (one IP or CIDR per line). |
-| `canary_enabled` | bool | false |  | Record a hit on a planted canary URL (exfiltration/scrape attribution). |
-| `panic_mode` | bool | false |  | Emergency posture: every unauthenticated request is challenged (Turnstile |
-| `panic_expires_at` | string | '' |  | ISO-8601 instant panic auto-expires at. Empty = off. |
-| `trusted_edge` | bool | false |  | The origin sits behind a trusted proxy/CDN (e.g. Cloudflare) that sets a |
-| `edge_ip_header` | string | 'CF-Connecting-IP' |  | Header the trusted edge puts the real client IP in. Cloudflare: CF-Connecting-IP. |
-| `neverblock_ips` | array | '[array(0)]' |  | Addresses and CIDR ranges that must never be auto-blocked, throttled to a |
-| `traffic_aggregate_ttl` | int | 3600 |  | Seconds a rolling traffic-aggregate counter/window is kept. |
-| `ban_ttl` | int | 900 |  | Seconds an auto-response IP ban lasts before it self-expires. |
-| `session_history_retention_days` | int | 30 |  | Days per-session history (for session-anomaly detection) is retained. |
-| `exfil_event_retention_days` | int | 180 |  | Days high-signal exfiltration events are retained (may exceed the base log). |
-| `event_hash_key` | string | '[secret]' | yes | HMAC key for hashing IP and identity in the event log. A per-install |
+| `editor_roles` | array | [] |  | Role handles that are allowed to create / edit docs pages. |
 
 #### `Magna\MessageLite\Push\MessageLitePushSettings` — group `message_lite_push` (plugin:message-lite)
 
@@ -350,8 +241,8 @@ Rules that apply to every class:
 | `color_scheme` | string | 'system' |  | How the site reads: `system` follows the visitor's preference, |
 | `default_header_id` | ?string | NULL |  | The site's default header and footer, as `pages_template` entry ids. |
 | `default_footer_id` | ?string | NULL |  |  |
-| `collection_mounts` | array | '[array(0)]' |  | Content types mounted on the public site, as a list of |
-| `integrations` | array | '[array(0)]' |  | Third-party scripts on the public site, consent-gated (§F consent |
+| `collection_mounts` | array | [] |  | Content types mounted on the public site, as a list of |
+| `integrations` | array | [] |  | Third-party scripts on the public site, consent-gated (§F consent |
 
 #### `Magna\Seo\Settings\SeoSettings` — group `seo` (plugin:seo)
 
@@ -361,12 +252,12 @@ Rules that apply to every class:
 | `title_separator` | string | '-' |  | Separator rendered for the %%sep%% token in titles. |
 | `default_title_template` | string | '%%title%% %%sep%% %%sitename%%' |  | Default title template applied when a subject/type defines none. |
 | `default_description_template` | string | '%%excerpt%%' |  | Default meta-description template. %%excerpt%% falls back to the subject's excerpt/body. |
-| `type_defaults` | array | '[array(0)]' |  | Per-content-type overrides of the defaults above, keyed by content type |
+| `type_defaults` | array | [] |  | Per-content-type overrides of the defaults above, keyed by content type |
 | `knowledge_graph_type` | string | 'organization' |  | Site identity for structured data: 'organization' or 'person'. |
 | `organization_name` | string | '' |  | Organisation display name (used when knowledge_graph_type = organization). |
 | `organization_logo` | string | '' |  | The organisation logo for Organization schema: a media id (ULID), which |
 | `person_name` | string | '' |  | Person display name (used when knowledge_graph_type = person). |
-| `social_profiles` | array | '[array(0)]' |  | Absolute URLs to the site's social profiles, emitted as schema sameAs. |
+| `social_profiles` | array | [] |  | Absolute URLs to the site's social profiles, emitted as schema sameAs. |
 | `twitter_site` | string | '' |  | The @handle for twitter:site (with or without the leading @). |
 | `twitter_card_type` | string | '' |  | Default twitter:card type. Blank picks one automatically: a large image |
 | `search_url_template` | string | '' |  | Site search URL with `{search_term_string}` as the placeholder, e.g. |
@@ -395,7 +286,7 @@ Rules that apply to every class:
 | `pinterest_site_verification` | string | '' |  | Pinterest site-verification token (p:domain_verify meta). |
 | `yandex_site_verification` | string | '' |  | Yandex site-verification token (yandex-verification meta). |
 
-The `forms` and `plugin-manager` plugins define no Settings class. `LicenseSettings` and `AccountCentreSettings` hold connection/licence state managed by core flows — plugins must not read or write them.
+The `forms` plugin defines no Settings class. Core also has settings groups that hold connection state for its own flows (for example `AccountCentreSettings`) — plugins must not read or write them.
 
 ## 2. Permissions
 
@@ -417,7 +308,7 @@ The inventory lists keys whose literal appears in core or a first-party plugin; 
 | `blocks.raw_html` | Use the html/text block types, which render content unescaped | core |
 | `blog.categories.manage` |  | plugin:blog |
 | `blog.comments.manage` |  | plugin:blog |
-| `blog.posts.create` |  | core |
+| `blog.posts.create` |  | plugin:blog |
 | `blog.posts.delete` |  | plugin:blog |
 | `blog.posts.edit` |  | plugin:blog |
 | `blog.posts.edit-others` |  | plugin:blog |
@@ -427,9 +318,6 @@ The inventory lists keys whose literal appears in core or a first-party plugin; 
 | `blog.series.manage` |  | plugin:blog |
 | `blog.settings.manage` |  | plugin:blog |
 | `blog.tags.manage` |  | plugin:blog |
-| `content.page.update` | Update "Page" entries | plugin:pages |
-| `defence.manage` |  | plugin:defence |
-| `defence.reports` |  | plugin:defence |
 | `docs.pages.manage` |  | plugin:docs |
 | `docs.pages.view` |  | plugin:docs |
 | `forms.manage` |  | plugin:forms |
@@ -466,7 +354,7 @@ Keys registered by `magna:permissions:list` on a live site also include those of
 
 ## 3. Config (`config('magna.*')`)
 
-Core ships defaults in `src/Magna/Config/defaults/` and backfills them into `config()` at boot (`MagnaServiceProvider::backfillCoreDefaults` via `ConfigDefaults::backfill`): a key the site's own `config/magna.php` already defines wins; only missing keys are filled. Admin-editable behaviour belongs in Settings classes; `config('magna.*')` is for deploy-time defaults and safety switches. Only key names and types are listed (values are environment-specific).
+Core ships defaults in `src/Magna/Config/defaults/` and backfills them into `config()` at boot (`MagnaServiceProvider::backfillCoreDefaults` via `ConfigDefaults::backfill`): a key the site's own `config/magna.php` already defines wins; only missing keys are filled. Admin-editable behaviour belongs in Settings classes; `config('magna.*')` is for deploy-time defaults and safety switches. Only key names and types are listed (values are environment-specific); keys that configure core's own update and account verification are not listed.
 
 #### `src/Magna/Config/defaults/magna.php`
 
@@ -495,10 +383,6 @@ Core ships defaults in `src/Magna/Config/defaults/` and backfills them into `con
 | `magna.login.base_lockout_seconds` | int |
 | `magna.login.max_lockout_seconds` | int |
 | `magna.security.trusted_hosts` | string |
-| `magna.licensing.public_key` | string |
-| `magna.account_centre.require_signed_exchange` | bool |
-| `magna.updater.allow_unsigned_checksum` | bool |
-| `magna.updater.require_signed_checksum` | null |
 | `magna.edge_cache.driver` | string |
 | `magna.edge_cache.cloudflare.zone_id` | string |
 | `magna.edge_cache.cloudflare.api_token` | string |
@@ -510,7 +394,7 @@ Core ships defaults in `src/Magna/Config/defaults/` and backfills them into `con
 | `magna.render_budget.max_milliseconds` | int |
 | `magna.render_budget.slow_milliseconds` | int |
 
-Environment variables read: `MAGNA_INSTALLED`, `MAGNA_SETTINGS_CACHE_STORE`, `MAGNA_REGISTRATION_ENABLED`, `MAGNA_THEMES_PATH`, `MAGNA_MEDIA_DISK`, `MAGNA_PLUGINS_DEV_PATH`, `MAGNA_TOKEN_EXPIRY_DELIVERY`, `MAGNA_TOKEN_EXPIRY_MANAGEMENT`, `MAGNA_TOKEN_RATE_LIMIT_DELIVERY`, `MAGNA_TOKEN_RATE_LIMIT_MANAGEMENT`, `APP_NAME`, `MAGNA_2FA_RECOVERY_CODES`, `MAGNA_2FA_WINDOW`, `MAGNA_PASSWORD_MIN_LENGTH`, `MAGNA_PASSWORD_REQUIRE_SYMBOLS`, `MAGNA_PASSWORD_CHECK_COMPROMISED`, `MAGNA_LOGIN_MAX_ATTEMPTS`, `MAGNA_LOGIN_BASE_LOCKOUT_SECONDS`, `MAGNA_LOGIN_MAX_LOCKOUT_SECONDS`, `MAGNA_TRUSTED_HOSTS`, `APP_ENV`, `MAGNA_LICENSE_PUBLIC_KEY`, `MAGNA_ACCOUNT_REQUIRE_SIGNED_EXCHANGE`, `MAGNA_UPDATER_ALLOW_UNSIGNED_CHECKSUM`, `MAGNA_EDGE_CACHE_DRIVER`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN`, `FASTLY_SERVICE_ID`, `FASTLY_API_TOKEN`, `VARNISH_HOST`, `VARNISH_SECRET`, `MAGNA_RENDER_MAX_RESOLVERS`, `MAGNA_RENDER_MAX_MS`, `MAGNA_RENDER_SLOW_MS`
+Environment variables read: `MAGNA_INSTALLED`, `MAGNA_SETTINGS_CACHE_STORE`, `MAGNA_REGISTRATION_ENABLED`, `MAGNA_THEMES_PATH`, `MAGNA_MEDIA_DISK`, `MAGNA_PLUGINS_DEV_PATH`, `MAGNA_TOKEN_EXPIRY_DELIVERY`, `MAGNA_TOKEN_EXPIRY_MANAGEMENT`, `MAGNA_TOKEN_RATE_LIMIT_DELIVERY`, `MAGNA_TOKEN_RATE_LIMIT_MANAGEMENT`, `APP_NAME`, `MAGNA_2FA_RECOVERY_CODES`, `MAGNA_2FA_WINDOW`, `MAGNA_PASSWORD_MIN_LENGTH`, `MAGNA_PASSWORD_REQUIRE_SYMBOLS`, `MAGNA_PASSWORD_CHECK_COMPROMISED`, `MAGNA_LOGIN_MAX_ATTEMPTS`, `MAGNA_LOGIN_BASE_LOCKOUT_SECONDS`, `MAGNA_LOGIN_MAX_LOCKOUT_SECONDS`, `MAGNA_TRUSTED_HOSTS`, `APP_ENV`, `MAGNA_EDGE_CACHE_DRIVER`, `CLOUDFLARE_ZONE_ID`, `CLOUDFLARE_API_TOKEN`, `FASTLY_SERVICE_ID`, `FASTLY_API_TOKEN`, `VARNISH_HOST`, `VARNISH_SECRET`, `MAGNA_RENDER_MAX_RESOLVERS`, `MAGNA_RENDER_MAX_MS`, `MAGNA_RENDER_SLOW_MS`
 
 #### `src/Magna/Config/defaults/trustedproxy.php`
 
