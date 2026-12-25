@@ -86,16 +86,16 @@ Markdown rendering (`MarkdownRenderer::toHtml`): CommonMark core + heading perma
 
 | Field | Type | Default | Secret | Note |
 |---|---|---|---|---|
-| `custom_domain` | string | `''` | no | Custom domain for the docs frontend. Empty = serve at `/docs`. |
+| `custom_domain` | string | `''` | no | Stored setting; the docs reader is served at `/docs`. |
 | `site_name` | string | `''` | no | Branding name in the docs header; falls back to CMS `site_name`. |
 | `logo_path` | string | `''` | no | Public-disk path; falls back to CMS logo. |
 | `favicon_path` | string | `''` | no | Falls back to CMS favicon. |
 | `og_image_path` | string | `''` | no | Public-disk share image for `og:image` / `twitter:image`. |
 | `copyright_text` | string | `''` | no | Footer text; empty = hidden. |
 | `show_credit` | bool | `true` | no | Footer "Made with Magna Docs" credit link. |
-| `editor_roles` | array | `[]` | no | Role handles intended to create/edit pages. |
+| `editor_roles` | array | `[]` | no | Stored setting; use the `docs.pages.*` permissions to control who edits pages. |
 
-No secret fields. Behaviour note (current code): `custom_domain` and `editor_roles` are stored and shown in the settings form, but no code outside the settings page reads them. Page editing is gated by the `docs.pages.*` permissions, not by `editor_roles`; `/docs` is always served at that path. Do not rely on either setting for access control or routing. Export deliberately omits both.
+No secret fields. Page editing and visibility are controlled by `status` and the `docs.pages.*` permissions; `/docs` is served at that path. Export omits `custom_domain` and `editor_roles`.
 
 ## 5. CLI commands
 
@@ -159,7 +159,7 @@ Mounted at `/api/v1/docs`. `magna.api` requires a valid bearer token (any scope 
 | GET | `/api/v1/docs/pages` | `docs.pages.index` | `{"data":[{id,parent_id,title,slug,excerpt,updated_at}]}` published pages, ordered by `order` |
 | GET | `/api/v1/docs/pages/{slug}` | `docs.pages.show` | `{"data":{title,slug,excerpt,content,breadcrumb,updated_at}}`; `content` is raw Markdown, English only; 404 if not published |
 
-Only `status = published` pages are returned; collection `is_public` is **not** checked by these endpoints or by `/docs/{slug}` (it only filters the sidebar tree).
+Only `status = published` pages are returned.
 
 ## 7. Admin
 
@@ -190,8 +190,8 @@ Navigation group: "Magna Docs".
 - Use slugs as the cross-install key; never export or hard-code database ids.
 - Validate every imported or synced slug against `^[A-Za-z0-9][A-Za-z0-9._-]{0,190}$`; never build file paths from archive fields.
 - Always `--dry-run` an import first; never import an archive of unknown origin without `--no-media` unless media ingestion is acceptable.
-- Do not rely on `editor_roles`, `custom_domain` or collection `is_public` for access control; enforce visibility with `status` and the `docs.pages.*` permissions.
+- Use `status` and the `docs.pages.*` permissions for visibility and editing.
 - Keep `DocsSettingsPage` first in `settingsPages()`.
 - Do not add a hard dependency on `magna-cms/seo`; keep `class_exists` guards.
-- Keep the feedback route CSRF-exempt and throttled; do not store personal data in its cache keys.
+- `POST /docs/feedback` is CSRF-exempt (cacheable pages) and throttled; do not store personal data in its cache keys.
 - Do not document or call endpoints not listed above; this plugin has no write API.

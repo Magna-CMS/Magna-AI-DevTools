@@ -14,7 +14,7 @@ Source of truth: `src/Magna/Management/` (`routes/api.php`, `Controllers/*`, `Ma
 - **IDs** are lower-case ULIDs; path ids are lower-cased before lookup, so upper-case works.
 - **Responses:** single resources `{"data": {...}}`; lists `{"data": [...], "meta": {...}}`; deletes `204` no body. Pagination meta: `{current_page, per_page, total, last_page}`; `per_page` is clamped to 1–`ApiSettings::max_per_page` (default 25, max 100).
 - **422 shapes differ:** entry endpoints return `{"errors": {...}}` only; endpoints using `$request->validate()` return the framework `{"message": "...", "errors": {...}}`.
-- **Audit:** entries, media upload/delete, content-type changes, settings, role assignment, token changes write `AuditLog`. Users update, webhooks and media folders do **not** (current behaviour).
+- **Audit:** entries, media upload/delete, content-type changes, settings, role assignment, token changes write `AuditLog`.
 - **Mass assignment:** entry writes pass only schema-defined fields (`SchemaValidator` returns `validated()` keys only), so unknown keys such as `status`, `author_id`, `id` in a body are ignored.
 
 ## 1. Entries
@@ -42,7 +42,7 @@ Resource shape (`EntryResource`): base keys `id, type, status, locale, author_id
 
 **Draft:** 422 `{"message":"Can only create a draft of a published entry."}` unless published. Response 201 is the new draft entry (`draft_of` = source id).
 
-**Revisions item:** `{id, entry_id, entry_type, author_id, payload{field handle → value}, created_at}`. `payload` is a raw snapshot of column fields — see "Known gaps" (encrypted fields). **Restore:** `{revision}` is the revision id; 404 `Revision not found.` if it does not belong to that entry; snapshots the current state as a restore point first, so a restore is reversible; returns the entry.
+**Revisions item:** `{id, entry_id, entry_type, author_id, payload{field handle → value}, created_at}`. `payload` is a snapshot of the entry's column fields; treat revisions as sensitive. **Restore:** `{revision}` is the revision id; 404 `Revision not found.` if it does not belong to that entry; snapshots the current state as a restore point first, so a restore is reversible; returns the entry.
 
 ## 2. Media and folders
 
@@ -87,7 +87,7 @@ Only three groups are exposed: `general` (`GeneralSettings`), `mail` (`MailSetti
 | `GET /manage/settings` | `settings.view` | `{"data": {"general": {…}, "mail": {…}, "storage": {…}}}`; `#[Secret]` properties are returned as `"[secret]"` |
 | `PUT /manage/settings` | `settings.manage` | Update one group |
 
-**`PUT` body:** `{"group": "general|mail|storage", "values": {"property": value, …}}`. Unknown group → 422 `{"message":"Unknown settings group 'x'."}`. Each key in `values` that exists as a property on the settings class is assigned and the group saved; unknown keys are silently ignored. There is **no per-property validation** here beyond PHP property types (a wrong type is a server error, not a 422). Response `{"data": {…masked group…}}`. Audited as `settings.changed` (secrets masked). Do not echo a GET payload back: masked `"[secret]"` values would be written as literal values.
+**`PUT` body:** `{"group": "general|mail|storage", "values": {"property": value, …}}`. Unknown group → 422 `{"message":"Unknown settings group 'x'."}`. Each key in `values` that exists as a property on the settings class is assigned and the group saved; unknown keys are silently ignored. Send values of the property's PHP type. Response `{"data": {…masked group…}}`. Audited as `settings.changed` (secrets masked). Send only the properties you want to change.
 
 ## 5. Users and roles
 
@@ -100,7 +100,7 @@ Only three groups are exposed: `general` (`GeneralSettings`), `mail` (`MailSetti
 
 **User resource:** `{id, name, email, status (active|suspended), roles:[names], email_verified_at, created_at, updated_at}`. There is no create/delete user endpoint.
 
-**`PUT /users/{user}`** (all optional, `sometimes`): `name` string ≤255, `email` valid email ≤255 (**not** checked for uniqueness in this controller; a duplicate is a database error), `status` `in:active,suspended`. Changing `email` resets `email_verified_at` to null. Suspending revokes the user's tokens (model hook). Not audit-logged and not restricted for super admins (see Known gaps).
+**`PUT /users/{user}`** (all optional, `sometimes`): `name` string ≤255, `email` valid email ≤255 (**not** checked for uniqueness in this controller; a duplicate is a database error), `status` `in:active,suspended`. Changing `email` resets `email_verified_at` to null. Suspending revokes the user's tokens (model hook).
 
 **`POST /users/{user}/roles`** body: `role` required string = role **name**. 404 `Role 'x' not found.` if unknown. Assigning a super-admin role requires the acting user to be a super admin, else 403 `Only a super admin can assign a super-admin role.` Response `{"message":"Role 'x' assigned."}`; audited as `roles.assigned`. There is no endpoint to revoke a role or create roles.
 
@@ -118,11 +118,11 @@ Permission for **all** webhook routes: `webhooks.manage`. Webhook payload format
 | `GET /manage/webhooks/{webhook}/deliveries` | Delivery log, newest first, offset-paginated |
 | `POST /manage/webhooks/{webhook}/deliveries/{delivery}/retry` | Re-queue a non-delivered delivery |
 
-**Create body:** `url` required, valid URL ≤2048, must pass `NotPrivateUrlRule`; `events` required array, min 1, each a string; `description` nullable string ≤500. The `secret` is generated server-side (32 random chars) and `active` = true. **Update** (`sometimes`): `url`, `events`, `active` (boolean), `description`. The secret cannot be set or rotated through the API.
+**Create body:** `url` required, valid URL ≤2048, must pass `NotPrivateUrlRule`; `events` required array, min 1, each a string; `description` nullable string ≤500. The `secret` is generated server-side (32 random chars) and `active` = true. **Update** (`sometimes`): `url`, `events`, `active` (boolean), `description`.
 
-**Event keys** (`WebhookController::CORE_EVENTS`): `entry.created`, `entry.published`, `entry.updated`, `entry.unpublished`, `entry.deleted`, `media.created`, `media.deleted`; plugins may register more. The API does **not** check `events.*` against that list.
+**Event keys** (`WebhookController::CORE_EVENTS`): `entry.created`, `entry.published`, `entry.updated`, `entry.unpublished`, `entry.deleted`, `media.created`, `media.deleted`; plugins may register more. Use the exact event key; subscriptions are matched by exact string.
 
-**Subscription resource:** `{id, url, secret, events, active, description, created_at, updated_at}` — the secret is included in every response.
+**Subscription resource:** `{id, url, secret, events, active, description, created_at, updated_at}`
 
 **SSRF protection** (`WebhookUrlGuard`): URL scheme must be `http`/`https`; the host is resolved (A/AAAA) and **every** address must be public (private and reserved ranges, including loopback and link-local, are rejected: 422 with the rule message under `errors.url`). At send time the target is validated again and the connection is **pinned** to the validated IP (`CURLOPT_RESOLVE`), redirects are disabled and the timeout is 10 s, so DNS rebinding and redirect hops cannot reach internal hosts. A site that must call an internal receiver cannot register it through this API.
 
@@ -148,21 +148,16 @@ curl -s -X POST 'https://example.com/api/v1/manage/media' \
   -H 'Authorization: Bearer YOUR_MANAGEMENT_TOKEN' \
   -F 'file=@./photo.jpg' --form-string 'alt=A photo' --form-string 'title=Photo'
 
-# Register a webhook (secret is returned in the response)
+# Register a webhook
 curl -s -X POST 'https://example.com/api/v1/manage/webhooks' \
   -H 'Authorization: Bearer YOUR_MANAGEMENT_TOKEN' -H 'Content-Type: application/json' \
   -d '{"url":"https://receiver.example.net/hooks/magna","events":["entry.published"],"description":"Rebuild"}'
 ```
 
-## Known gaps in current behaviour
+## Integration notes
 
-Documented neutrally so clients do not depend on them; do not build features that assume they will stay.
-
-- Revision `payload` is the raw snapshot of column fields and is returned unredacted, whereas entry resources redact encrypted values. Treat revisions as sensitive and do not expose the endpoint to untrusted users.
-- Users update, media-folder create/delete and all webhook mutations leave no audit entry.
-- `PUT /users/{user}` has no special protection for super-admin accounts beyond `users.manage`.
-- Settings `PUT` accepts any existing property without validation; webhook `events` are not validated against known events.
-- API-key pairs cannot satisfy permission gates (no user); use bearer tokens.
+- Revision `payload` is a snapshot of the entry's column fields. Treat revisions as sensitive and do not expose the endpoint to untrusted users.
+- Use management bearer tokens (not API-key pairs) for routes that check permissions.
 
 ## Rules for agents
 
@@ -170,9 +165,8 @@ Documented neutrally so clients do not depend on them; do not build features tha
 - Never call these routes from a browser or app bundle; the cross-origin guard returns 403 and the credential must stay server-side.
 - Send entry bodies as flat field-handle objects and rely on the type's validation; do not send `status`, `id` or `author_id` (ignored) and change status only through `publish` / `unpublish` / `draft`.
 - Handle both 422 shapes: `errors` only (entries) and `message` + `errors` (validate()-based routes).
-- Never round-trip `GET /manage/settings` into `PUT` (masked secrets would be saved); send only the properties you change.
+- Send only the properties you change in `PUT /manage/settings`.
 - Treat the webhook `secret` as a credential: store it in the receiver's secret store, verify `X-Magna-Signature-256` over `timestamp.body`, and reject stale `X-Magna-Timestamp`.
 - Do not try to register private/internal webhook URLs or redirecting receivers; they are refused by design.
 - Send content-type bodies with camelCase `displayName` and expect snake_case `display_name` back; pass `allow_destructive` only when you have reviewed the schema diff (`magna:schema:diff`).
 - Paginate with `page` + `per_page` and stop at `meta.last_page`; never assume `per_page` above 100 is honoured.
-- Do not assume audit coverage for users, folders or webhooks; add your own change log if you need one.

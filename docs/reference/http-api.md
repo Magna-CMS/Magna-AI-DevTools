@@ -58,7 +58,7 @@ Errors are JSON. Two shapes exist:
 - Enforced in `RespondsToApiClients::rateLimited()` per credential: key `api_token:{id}` or `api_key:{id}`, window 60 s, via `RateLimiter`.
 - Limit = the credential's `rate_limit_per_minute`, else defaults `magna.token_rate_limit.delivery` = **1000**, `.management` = **120** (env `MAGNA_TOKEN_RATE_LIMIT_DELIVERY` / `_MANAGEMENT`).
 - **No `X-RateLimit-*` headers are emitted.** The only signal is the 429 response with `Retry-After`. Do not write clients that read `X-RateLimit-Remaining`.
-- Plugin/web routes use Laravel `throttle:N,1` (per-IP by default); see the tables below. `/health` and `/openapi.json` have no extra throttle.
+- Plugin/web routes use Laravel `throttle:N,1` (per-IP by default); see the tables below.
 
 ### Pagination
 
@@ -224,7 +224,7 @@ Sign-in itself is the admin panel's login page (`AdminPanelProvider::loginRoute(
 
 | Method + URI | Name | Middleware / auth | Purpose |
 |---|---|---|---|
-| `GET /.well-known/security.txt` | `well-known.security-txt` | web, none | RFC 9116 text (`Contact`, `Policy`, `Expires`=now+1y), `Cache-Control: public, max-age=86400`. The defence plugin registers the same URI (`defence.security-txt`); which one answers depends on registration order — not verified |
+| `GET /.well-known/security.txt` | `well-known.security-txt` | web, none | RFC 9116 text (`Contact`, `Policy`, `Expires`=now+1y), `Cache-Control: public, max-age=86400`. |
 | `GET /_media/{media}` | `magna.media.serve` | `signed` URL (no session) | Streams a media file by ULID; optional `?preset=<name>` selects a conversion (404 if unknown). SVG always forced to download. Generate URLs with `MediaUrlResolver`, never hand-build |
 | `GET /_media/pub/{media}` | `magna.media.serve.public` | none (unsigned) | Only for **public-disk** media that must not render inline (SVG and other `MediaTypePolicy` non-inline types); anything else → 404. Forces `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` |
 | `GET /_backups/{backupRun}/download` | `magna.backup.download` | web, auth, `can:backup.manage` | Streams a successful backup archive; `?copy=secondary` selects the offsite copy; 404 for failed runs/missing files |
@@ -367,7 +367,7 @@ curl -s 'https://example.com/api/v1/content/article' \
 - Use `with=` (not `include`) for relations and `cursor` (not `page`) on Delivery lists; use `page` on management lists.
 - Treat `per_page` as clamped, never as validated; never assume more than `max_per_page` rows come back.
 - Never call `/manage/*`, `/tokens` or `/preview-token` from browser JavaScript or a mobile bundle; they are cross-origin-denied and need management credentials that belong on a server.
-- Use delivery-scope credentials for anything shipped to a client; do not rely on `allowed_origins` or CORS as access control.
+- Use delivery-scope credentials for anything shipped to a client; treat `allowed_origins` and CORS as limits on browser use, not as access control.
 - Use a management bearer token (not an API-key pair) for `/manage/*`: permissions are checked against the token's user.
 - Do not parse `X-RateLimit-*` headers (none exist); back off on 429 using `Retry-After`.
 - Do not expect `/openapi.json` to describe `/manage/*`, `/tokens` or plugin routes; read the reference docs instead.

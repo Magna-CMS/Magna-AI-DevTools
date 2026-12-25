@@ -95,7 +95,7 @@ Migration: `2026_08_11_140000_create_forms_tables.php`.
 
 - To add a field type: extend `FormFields::TYPES` (validation) **and** the block view's rendering switch **and** the builder's type list; the type must have a validation entry or `normalize()` drops it.
 - To feed submissions elsewhere (external system, webhook), the plugin fires no event; a plugin cannot subscribe. Not verified: any alternative hook. Wrap or replace `FormSubmissionHandler` through the container only if you own the plugin.
-- Spam: the plugin implements **no** `RegistersCaptchaSurfaces` surface; the only anti-abuse layers are honeypot, signed-timestamp, `throttle:10,1`, field allowlist.
+- Spam: `POST /forms/{handle}` is throttled per IP and uses a honeypot and signed timestamp; add captcha via your own surface if needed.
 - Theme overrides: ship `blocks/form.blade.php` in the theme; keep `<x-magna::form-token/>`, `_ts`, the honeypot and `fields[handle]` names or submissions are silently discarded.
 
 ## Rules for agents

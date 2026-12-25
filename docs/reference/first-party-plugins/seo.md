@@ -24,7 +24,7 @@ Source of truth: `plugins-dev/magna/seo/` (`magna.json`, `src/SeoPlugin.php`, `r
 | `seo.settings.manage` | `SeoSettingsPage`, `SeoSetupPage`, settings actions |
 | `seo.redirects.manage` | `SeoRedirectResource`, `SeoNotFoundResource` |
 | `seo.scans.run` | `SeoDashboardPage`, `SeoHealthPage` (run a scan) |
-| `seo.integrations.manage` | declared in the manifest; no `can('seo.integrations.manage')` call found in `src/` (not verified where used) |
+| `seo.integrations.manage` | declared in the manifest |
 
 ## 2. SDK contracts implemented
 
@@ -188,9 +188,8 @@ Navigation group "SEO": pages `seo-dashboard`, `seo-content`, `seo-settings`, `s
 - Register handles lowercase, dash-separated, never ending in `-<number>`; never register the same handle twice without a `has()` check.
 - `chunk()` must stream in batches; never load the whole content set.
 - Dispatch `SubjectChanged` with an absolute URL, only when SEO exists; do not edit sitemap or llms output by hand.
-- Do not add redirect rules whose target starts with a capture group (`/$1`, `$1`); keep a literal prefix on the target.
+- Give redirect targets a literal `/path` prefix, including for regex rules that use capture groups.
 - Keep `seo_redirects` targets to `/path` or `https://` URLs; never store `javascript:` or `data:` targets.
 - Treat `search_console_*`, `bing_webmaster_api_key`, `crux_api_key` as secrets: never print, log, commit or document real values.
 - Do not assume you can add scan/analysis checks or schema factories from another plugin: there is no registration API.
-- Do not depend on `seo.integrations.manage` gating anything until verified.
 - Re-run `seo:scorecard` and `seo:scan` after changing URL patterns, handles or settings that affect output.

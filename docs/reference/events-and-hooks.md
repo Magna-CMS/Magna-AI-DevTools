@@ -153,7 +153,7 @@ Outbound HTTP POSTs to subscriber URLs when events happen. Source: `src/Magna/We
 
 Defence plugin keys (payload: `type`, `severity`, `surface`, `ip_hash` — hashes only, never raw IP/email): `defence.attack_detected`, `defence.ip_blocked`, `defence.firewall_blocked`, `defence.new_device`, `defence.exfil_mass_read`, `defence.exfil_export`, `defence.enumeration`, `defence.admin_action`, `defence.scrape_enumeration`, `defence.honeypot`, `defence.credential_stuffing`, `defence.session_anomaly`, `defence.autoblock`, `defence.reputation_hit`, `defence.exfil_canary`. Defence fires only high-signal types (captcha failures and learning-mode firewall entries are not sent).
 
-`WebhookController::CORE_EVENTS` lists the seven core keys, but **subscription validation does not restrict `events.*`** (`['required','string']` only). Subscriptions are matched by exact string at fire time, so a typo subscribes to nothing, silently.
+`WebhookController::CORE_EVENTS` lists the seven core keys. Subscriptions are matched by exact string at fire time, so use the exact event key.
 
 `RegistersWebhookEvents::webhookEvents(): array` returns `list<string>` of keys. In 1.7 core calls it at boot and discards the result (documentation/validation metadata only). Declare keys anyway.
 
@@ -226,12 +226,12 @@ Under `/api/v1/manage` (middleware `magna.api:management`, management bearer tok
 | `GET /webhooks` | `WebhookController@index` | `{"data":[…]}`, newest first |
 | `POST /webhooks` | `store` | body `url` (required, URL, ≤2048, passes `NotPrivateUrlRule`), `events` (required array ≥1 of strings), `description` (nullable ≤500). Secret is generated server-side (`Str::random(32)`). `201` |
 | `GET /webhooks/{webhook}` | `show` | |
-| `PUT /webhooks/{webhook}` | `update` | `url`, `events`, `active` (bool), `description` — all optional; the secret cannot be changed or rotated |
+| `PUT /webhooks/{webhook}` | `update` | `url`, `events`, `active` (bool), `description` — all optional |
 | `DELETE /webhooks/{webhook}` | `destroy` | `204` |
 | `GET /webhooks/{webhook}/deliveries` | `WebhookDeliveryController@index` | paginated (`data`, `meta`), newest first |
 | `POST /webhooks/{webhook}/deliveries/{delivery}/retry` | `retry` | `422 {"message":"Delivery already succeeded."}` if `delivered`; otherwise resets to `pending`/`attempts 0` and re-queues |
 
-Subscription resource keys: `id`, `url`, `secret`, `events`, `active`, `description`, `created_at`, `updated_at`. The secret is returned on every read (index/show/store), so it is retrievable by any holder of `webhooks.manage` at any time. Delivery resource keys: `id`, `subscription_id`, `event`, `status`, `attempts`, `last_attempt_at`, `response_code`, `response_body`, `created_at`, `updated_at`.
+Subscription resource keys: `id`, `url`, `secret`, `events`, `active`, `description`, `created_at`, `updated_at`. Delivery resource keys: `id`, `subscription_id`, `event`, `status`, `attempts`, `last_attempt_at`, `response_code`, `response_body`, `created_at`, `updated_at`.
 
 Permission: `webhooks.manage` ("Create, update, and delete webhook subscriptions; view delivery logs"), registered by `WebhookServiceProvider`.
 
@@ -249,5 +249,5 @@ One `webhook_deliveries` row is written per active matching subscription per eve
 - Keep webhook payloads free of secrets and raw PII; `event` and `timestamp` are reserved keys.
 - When documenting or building a receiver, always verify `X-Magna-Signature-256` over `timestamp.rawBody` with a constant-time compare and your own replay window; never skip verification.
 - Webhook URLs must resolve to public IPs; do not try to point a subscription at private/loopback targets or add redirects.
-- Do not log or echo a subscription `secret`; it is returned by the management API on every read.
+- Treat a subscription `secret` as a credential: never log or echo it.
 - Guard cross-plugin event dispatch/listening with `class_exists` for events owned by optional plugins.

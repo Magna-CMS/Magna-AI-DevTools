@@ -22,7 +22,7 @@ The Pages plugin caches public pages for guests. A page cached with `@csrf` bake
 ### Token endpoint
 - `GET /_magna/form-token` returns JSON `{"token": "<session csrf token>"}` (`$request->session()->token()`), status 200.
 - Response headers: `Cache-Control: no-store, private, max-age=0` and `setPrivate()`. No CORS header is sent, so another origin cannot read it.
-- The token is the visitor's normal Laravel session CSRF token: it lives as long as the session (`config('session.lifetime')`); there is no separate expiry or one-time use. Validation is the framework's own `web`-group CSRF check on the POST (`_token` field or `X-CSRF-TOKEN` header).
+- The token is the visitor's normal Laravel session CSRF token: it lives as long as the session (`config('session.lifetime')`); Validation is the framework's own `web`-group CSRF check on the POST (`_token` field or `X-CSRF-TOKEN` header).
 
 ### The component
 `<x-magna::form-token/>` outputs `<input type="hidden" name="_token" value="" data-magna-form-token>` and (once per page, `@once`) a script that:
@@ -61,7 +61,7 @@ final class SignedFormTimestamp {
 ```
 - Stamp = `{now()->getTimestamp()}.{hash_hmac('sha256', "$purpose:$ts", config('app.key'))}`; compared with `hash_equals`; the timestamp part must be digits, at most 12 characters.
 - `$purpose` scopes the stamp: a stamp issued for `magna-forms` fails for `blog-comments`. Use a unique purpose string per form (`vendor-feature`).
-- `passes()` is true only if the signature is valid and `now - issuedAt >= $minSeconds`. There is **deliberately no maximum age** (a cached page keeps its stamp) and no replay tracking, so a captured stamp is reusable forever for the same purpose. Treat it as a speed bump, not an authentication factor.
+- `passes()` is true only if the signature is valid and `now - issuedAt >= $minSeconds`. A cached page keeps its stamp for as long as it is cached. Treat it as a timing hint, not an authentication factor.
 - Uses the app clock (`now()`), so tests can freeze time.
 
 #### Captcha
@@ -70,7 +70,7 @@ Declare a surface with `Magna\Contracts\RegistersCaptchaSurfaces` (see platform-
 use Magna\Auth\Captcha\Rules\Captcha;
 $rules['captcha_token'] = ['nullable', 'string', new Captcha('acme.feature.form')];
 ```
-`blog` does this for its comment form (surface key `blog.comments`, `CaptchaKeypair::Portal`, guarded by `class_exists(Captcha::class)`). With no captcha plugin bound the rule passes. The first-party `forms` plugin declares **no** captcha surface and does not use the rule (verified: no `RegistersCaptchaSurfaces` in it); its protection is throttle + honeypot + timing.
+`blog` does this for its comment form (surface key `blog.comments`, `CaptchaKeypair::Portal`, guarded by `class_exists(Captcha::class)`). With no captcha plugin bound the rule passes. `POST /forms/{handle}` is throttled per IP and uses a honeypot and signed timestamp; add captcha via your own surface if needed.
 
 ### First-party `forms` plugin: submission flow (integration level)
 - Manifest `magna-cms/forms`, permissions `forms.manage`, `forms.submissions`; tables `forms_forms`, `forms_submissions`. Admin pages: forms index and submissions (settings pages).
@@ -129,8 +129,8 @@ Then `__('acme::file.key', $replace, $locale)`. `blog` registers namespace `blog
 - Never put `@csrf` or `csrf_token()` in a form that can be served from the page cache; use `<x-magna::form-token/>` and remember it needs JavaScript.
 - There is no `FormToken` class; do not invent one. The endpoint is `GET /_magna/form-token`; CSRF validation is the framework's.
 - Give every public POST route `throttle:` middleware; put it on a prefix that cannot collide with a page permalink.
-- Use a unique `SignedFormTimestamp` purpose per form, treat it as a timing hint only (no expiry, replayable), and never as authentication.
-- Protect a new public form with a declared captcha surface and core's `Captcha` rule; guard with `class_exists`. Do not assume the `forms` plugin has captcha: it does not.
+- Use a unique `SignedFormTimestamp` purpose per form, treat it as a timing hint only, never as authentication.
+- For a new public form that needs captcha, declare a captcha surface and use core's `Captcha` rule; guard with `class_exists`.
 - Spam traps (honeypot, timing) must return the normal success response and store nothing.
 - Register plugin translations with `translator->addNamespace(<slug>, $this->basePath.'/lang')` in `boot()`; prefix every key with the namespace.
 - Pass the locale explicitly to `__()` for strings on locale-prefixed public pages; do not rely on `app()->getLocale()` on bare paths.

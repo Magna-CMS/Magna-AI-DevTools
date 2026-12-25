@@ -43,7 +43,7 @@ Session config (`config/session.php`): `SESSION_DRIVER` default `database`, `SES
 
 The plugin's `Magna\Defence\Http\Middleware\SecurityHeadersMiddleware` is pushed onto the `web` group (`pushMiddlewareToGroup('web', ...)`). When `headers_enabled` is true it sets the headers above (HSTS only when `hsts_enabled` and `$request->isSecure()`). It fails open (reports the exception, returns the response untouched).
 
-Interaction with core: both middlewares `set()` headers on the way out. Core's is registered earlier (outer), so by source order core's post-processing runs **last** and its unconditional headers (`Referrer-Policy`, `Strict-Transport-Security`, `X-Content-Type-Options`) are written after the plugin's. `X-Frame-Options` is only written by core when absent, so the plugin's value wins. This ordering is derived from reading registration code and was not verified at runtime: do not assume a Defence HSTS value or referrer policy replaces core's; check actual response headers.
+When both core and the plugin manage the same header, check the actual response headers to confirm which value a client receives. Core only sets `X-Frame-Options` when the response has not already set it.
 
 ### 1.4 Trusted proxies and hosts
 
@@ -60,19 +60,7 @@ Interaction with core: both middlewares `set()` headers on the way out. Core's i
 
 `Magna\Auth\Http\Middleware\AdminCspMiddleware`, alias `magna.admin-csp`. Attached to the Filament panel (`AdminPanelProvider`: `->middleware(['web', AdminCspMiddleware::class])`), so it covers **panel routes only** (not `/auth/*`, `/api/*`, `/_backups/*`, or theme pages). A response that already has a `Content-Security-Policy` header is left alone.
 
-Policy emitted (exact directives):
-
-```
-default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'[ https://challenges.cloudflare.com];
-style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: <marketplace-hub-origin>;
-font-src 'self' data:; connect-src 'self' blob:; worker-src 'self' blob:;
-frame-src 'self'[ https://challenges.cloudflare.com]; frame-ancestors 'none';
-form-action 'self'; base-uri 'self'; object-src 'none'
-```
-
-The Turnstile host is added to `script-src` and `frame-src` only while the bound `Magna\Contracts\CaptchaProvider::enabled()` is true. The hub origin comes from a core constant.
-
-**There is no nonce mechanism.** Livewire/Alpine need `'unsafe-inline'` and `'unsafe-eval'`, so inline scripts currently run without a nonce. Do not rely on that: write plugin admin code as if CSP were strict.
+Admin pages are served with a restrictive same-origin CSP: scripts, styles, fonts, frames and connections are limited to the site's own origin (plus `data:`/`blob:` for images, fonts and workers). The Turnstile host is allowed for scripts and frames only while the bound `Magna\Contracts\CaptchaProvider::enabled()` is true, and the marketplace hub origin is allowed for images. Framing is denied (`frame-ancestors 'none'`).
 
 What a plugin's admin views and scripts must do:
 
@@ -81,7 +69,7 @@ What a plugin's admin views and scripts must do:
 - Images from foreign origins are blocked (only `self`, `data:`, `blob:` and the hub origin). Ingest remote images into the media library instead of hotlinking.
 - Do not set your own `Content-Security-Policy` on panel responses unless you are deliberately replacing the whole policy (a response CSP disables this middleware for that response).
 - Forms must post to the same origin (`form-action 'self'`); the panel cannot be framed (`frame-ancestors 'none'`).
-- Prefer no inline `<script>`/`style=` even though currently permitted; do not use `eval`/`new Function` in your own code.
+- Write plugin admin code with same-origin assets only: no inline event handlers, no inline `<script>`/`style=`, and no `eval`/`new Function`.
 
 ### 2.2 Public pages and themes
 
@@ -126,7 +114,7 @@ Defined in `src/Magna/Auth/routes/web.php`. The panel's Filament login is the si
 | GET | `/auth/two-factor-setup` | `auth.two-factor.setup` | `auth`, `EnsureTwoFactorEnrolled` |
 | POST | `/auth/two-factor-setup` | `auth.two-factor.setup.store` | `auth`, `EnsureTwoFactorEnrolled` |
 
-Throttle values above are exact (`throttle:max,minutes` per route). The 2FA management routes, the mandatory-setup POST and logout have **no route throttle**; only routes listed with `throttle:` above are throttled. Registration is a first-party POST only; themes submit it from their own markup.
+Throttle values above are exact (`throttle:max,minutes` per route). Registration is a first-party POST only; themes submit it from their own markup.
 
 ### 3.2 Two-factor authentication (TOTP)
 
@@ -171,7 +159,7 @@ Credentials, key pairs and bearer tokens are documented in [api-credentials-and-
 | Token revocation | 2FA disable and password reset delete the user's tokens | |
 | Security headers | `SecurityHeadersMiddleware` is on the `api` group | section 1.1 |
 
-Token-authenticated API limiting is the per-credential limiter above (no `throttle:` middleware was found on the token routes). A new plugin API route must use `magna.api` with an explicit scope; never leave a management mutation without the `management` scope.
+Token-authenticated API limiting is the per-credential limiter above. A new plugin API route must use `magna.api` with an explicit scope; never leave a management mutation without the `management` scope.
 
 ---
 
@@ -183,8 +171,8 @@ Source: `src/Magna/Install` (`routes.php`, `Http/InstallController.php`, `Instal
 
 | Method | URI | Middleware | Purpose |
 |---|---|---|---|
-| GET | `/install` | `web`, `EnsureNotInstalled`, `throttle:30,1` | step 1: requirements; mints and shows the install token |
-| GET | `/install/site` | same | step 2: site form; needs query/field `install_token` matching the stored token |
+| GET | `/install` | `web`, `EnsureNotInstalled`, `throttle:30,1` | step 1: requirements; starts the wizard |
+| GET | `/install/site` | same | step 2: site form; requires the wizard's install-verification step to have been completed |
 | POST | `/install/site` | same | writes site `.env` keys |
 | GET | `/install/database` | same | step 3 form |
 | POST | `/install/database` | same | probes the connection, writes DB `.env` keys, migrates, seeds roles |
@@ -199,7 +187,7 @@ Source: `src/Magna/Install` (`routes.php`, `Http/InstallController.php`, `Instal
 1. **Requirements** (`Requirements::check()`): required: PHP >= 8.3.0, extensions `pdo`, `mbstring`, `openssl`, `ctype`, `fileinfo`, `curl`, `dom`, `tokenizer`; `storage/`, `bootstrap/cache/` and the `.env` file writable. Recommended (never block): core files writable (one-click updates), Argon2id, `intl`, `gd`, `zip`, HTTPS, Redis. Continue is enabled only when `requiredPass()` holds.
 2. **Site**: validates `name` (max 100), `url` (http/https), optional `production`. Writes `APP_NAME`, `APP_URL`, `APP_ENV` (`production` or `local`), `APP_DEBUG` (`false` / `true`).
 3. **Database**: `driver` in `sqlite`, `pgsql`, `mysql`, `mariadb`; host/port/database/username required except for SQLite. Probes via a `magna` connection (`getPdo()`); failures give friendly messages. SQLite path must end in `.sqlite`, live under the base path and outside `public/`, else the default `database/database.sqlite` is used. Then writes `DB_CONNECTION` and (SQLite) `DB_DATABASE`, or (server DBs) `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`; writes `HASH_DRIVER=bcrypt` if Argon2id is unavailable; clears cached config; runs `migrate --force` and `db:seed --class=Database\Seeders\RoleSeeder --force`.
-4. **Account**: `name`, `email`, `password` (min 12, confirmed). Creates the user (status active) and `assignRole('super-admin')`, calls `Installer::markInstalled()`, runs `storage:link --force` (failure ignored), and after the response sends an update check-in (failure ignored). The installer's password rule is `min:12` only; it does not use `PasswordRules`.
+4. **Account**: `name`, `email`, `password` (min 12, confirmed). Creates the user (status active) and `assignRole('super-admin')`, calls `Installer::markInstalled()`, runs `storage:link --force` (failure ignored), and after the response sends an update check-in (failure ignored).
 5. **Complete**: redirect to `/install/complete`.
 
 `APP_KEY` is generated by `InstallServiceProvider` on boot when absent (written to `.env` via `EnvWriter`).
@@ -207,10 +195,9 @@ Source: `src/Magna/Install` (`routes.php`, `Http/InstallController.php`, `Instal
 ### 5.3 What the installer writes and how it is locked
 
 - `.env` keys (by name): `APP_KEY`, `APP_NAME`, `APP_URL`, `APP_ENV`, `APP_DEBUG`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, optionally `HASH_DRIVER`. Path from `magna.install.env_path` (default `base_path('.env')`). `EnvWriter` replaces existing keys in place, appends new ones, and quotes values that contain special characters.
-- Lock file: `config('magna.install.lock_path')`, default `storage/app/magna-installed.json` (JSON with `version` and `installed_at`). `Installer::isInstalled()` is true when the file exists. Env `MAGNA_INSTALLED` (`magna.installed_override`) short-circuits the check in either direction; it exists for tests and must not be set to false/unset-by-accident in production.
-- Install token: `storage/app/magna-install-token` (48 hex chars, mode 0600), created when `/install` is loaded and deleted by `markInstalled()`. The wizard session flag `magna_install_verified` is required for every POST.
+- Lock file: `config('magna.install.lock_path')`, default `storage/app/magna-installed.json` (JSON with `version` and `installed_at`). `Installer::isInstalled()` is true when the file exists. Env `MAGNA_INSTALLED` (`magna.installed_override`) exists for tests; do not set it in production.
 - An install record (`InstalledFootprint`) of delivered core paths is written best-effort; it feeds the updater.
-- After install every `/install*` route except `/install/complete` returns 404, and `complete` 404s after 15 minutes. Installer re-entry requires deleting the lock file (filesystem access) or setting `MAGNA_INSTALLED=false`.
+- After install every `/install*` route except `/install/complete` returns 404, and `complete` 404s after 15 minutes.
 - There is **no artisan install command** (`magna:install` is not registered) and no non-interactive env-file install. Automation must pre-write `.env`, run `php artisan migrate --force` and seed `Database\Seeders\RoleSeeder`, create the super-admin user, and write the lock file itself, or drive the wizard over HTTP.
 
 ### 5.4 What a plugin author must know
@@ -230,7 +217,7 @@ Source: `src/Magna/Backup`, `src/Magna/Settings/BackupSettings.php`, `src/Magna/
 | Field | Type / default | Notes |
 |---|---|---|
 | `enabled` | bool `false` | schedule only; manual runs work regardless |
-| `disk` | string `'local'` | primary destination: `server` (private folder `storage/app/backups`, disk `magna_backups`), `local` (media disk), `public` (web-accessible local), `s3`, `s3-like` |
+| `disk` | string `'local'` | primary destination: `server` (private folder `storage/app/backups`, disk `magna_backups`), `local` (media disk), `s3`, `s3-like` |
 | `s3_key`, `s3_bucket`, `s3_region`, `s3_url` | `?string` | primary S3 fields |
 | `s3_secret` | `?string` **secret** | `#[Secret]` |
 | `secondary_disk` | `?string` | offsite copy; `null` = none |
@@ -266,10 +253,10 @@ Queue workers must run for backups and restores (they are queued jobs).
 ### 6.3 Archive contents and database dump
 
 - File name `Y_m_d_His.zip` inside the Spatie backup-name directory on each destination (the secondary gets the same relative path).
-- Files (`include_files`): the application base path, excluding `node_modules`, `storage/framework`, and every `vendor/` subdirectory except those belonging to installed plugins (`VendorSelection`). Local backup destination directories are excluded automatically. Spatie writes relative names. No `.env`-specific exclusion was found in `BackupService`: treat every archive made with `include_files` as containing secrets and protect it accordingly.
+- Files (`include_files`): the application base path, excluding `node_modules`, `storage/framework`, and every `vendor/` subdirectory except those belonging to installed plugins (`VendorSelection`). Local backup destination directories are excluded automatically. Spatie writes relative names. Treat every backup archive as sensitive and store it on a private destination.
 - Config (`include_config`): `magna-config-export/magna-settings-export.json` under `storage/app`, containing every settings group with secrets masked.
 - Database (`include_database`): one dump of the **default connection** (`database.default`) produced by Spatie's db-dumper (`mysql`/`mariadb` -> `mysqldump`, `pgsql` -> `pg_dump`, `sqlite` -> sqlite dump; the matching client binaries must be installed and on `PATH`). The dump lands in the archive under `db-dumps/*.sql`. `excluded_tables` is applied via the connection's `dump.exclude_tables`. Per-driver dumper behaviour is Spatie's; Magna adds no driver-specific dump code.
-- Encryption: when `encryption_password` is set the zip uses AES-256 (`backup.backup.encryption = aes256`); otherwise none. Both config keys are reset on every run.
+- Encryption: when `encryption_password` is set the zip uses AES-256 (`backup.backup.encryption = aes256`). Both config keys are reset on every run.
 
 ### 6.4 Download route and permissions
 
@@ -279,11 +266,11 @@ Queue workers must run for backups and restores (they are queued jobs).
 | `backup.manage` | change settings, run manual backups, download archives |
 | `backup.restore` | restore or import (overwrites live database and `storage/app`) |
 
-Route `GET /_backups/{backupRun}/download` (name `magna.backup.download`), middleware `web`, `auth`, `can:backup.manage`. The controller returns 404 unless the run's `status` is `success` and the chosen copy exists; `?copy=secondary` selects the secondary copy; it streams from the stored disk with `basename($path)` as the file name. It is not wrapped in `EnsureTwoFactorEnrolled` and has no throttle.
+Route `GET /_backups/{backupRun}/download` (name `magna.backup.download`), middleware `web`, `auth`, `can:backup.manage`. The controller returns 404 unless the run's `status` is `success` and the chosen copy exists; `?copy=secondary` selects the secondary copy; it streams from the stored disk with `basename($path)` as the file name.
 
 ### 6.5 Restore and import
 
-- Entry points (admin only): the Restore action on a successful run in the history table, and "Import backup" (upload, up to 5 GB, plus optional archive password) on the Backup Manager page. Both are visible only when the user `isSuperAdmin()` **and** holds `backup.restore`, and require typing `RESTORE`. They dispatch `RestoreBackupJob`. There is no CLI restore command and no plugin-facing contract; never dispatch a restore from plugin code.
+- Entry points (admin only): the Restore action on a successful run in the history table, and "Import backup" (upload, up to 5 GB, plus optional archive password) on the Backup Manager page. Both are for super-admins who hold `backup.restore`, and require typing `RESTORE`. They dispatch `RestoreBackupJob`. There is no CLI restore command and no plugin-facing contract; never dispatch a restore from plugin code.
 - `RestoreBackupJob`: timeout 1800, lock `magna.backup.restore.lock`. Sequence: extract and validate the archive (`RestoreService`: uncompressed size cap 50 GiB, `ZipEntryGuard` rejects unsafe entry names and symlinks) -> `php artisan down --retry=60` -> restore database -> restore files -> `php artisan up`. Imported archive passwords are held in cache for 30 minutes encrypted, pulled once; the uploaded archive is deleted afterwards. Audit actions: `backup.restored`, `backup.restore_failed`.
 - Database restore uses the **default connection's driver**: `sqlite` -> `sqlite3 <db file>`; `mysql`/`mariadb` -> `mysql -h -P -u <db>` with `MYSQL_PWD` in the process environment; `pgsql` -> `psql -h -U -d -f <dump>` with `PGPASSWORD`. The `mysql`, `psql` or `sqlite3` binary must be installed. The `psql` command passes no port argument. Other drivers throw `unsupportedDriver`. Only the first `db-dumps/*.sql` file is applied.
 - Files restore copies only `storage/app` from the archive over the live `storage/app`. It never restores code, `vendor/`, migrations or `.env`.
@@ -329,7 +316,7 @@ Config `magna.updater.allow_unsigned_checksum` (env `MAGNA_UPDATER_ALLOW_UNSIGNE
 - Protect API routes with `magna.api:<scope>` (or `magna.api.key:<scope>`); management mutations require scope `management`; delivery routes use CORS config, management routes use `DenyManagementCrossOriginMiddleware`.
 - Behind a proxy, set `TRUSTED_PROXIES` to an explicit list (avoid `*`) and list extra hostnames in `MAGNA_TRUSTED_HOSTS`; otherwise throttling and audit see the wrong IP.
 - Do not write code that depends on the installer: nothing runs pre-install, DB-less boot must not fail, and there is no `magna:install` command. Never create `/install*` routes or set `MAGNA_INSTALLED` in production.
-- Do not trigger or script backup restores from plugin code; grant `backup.restore` only to super-admins who need it; protect archives with `encryption_password` and a private destination, never the `public` disk.
+- Do not trigger or script backup restores from plugin code; grant `backup.restore` only to super-admins who need it; treat backup archives as sensitive and keep them on a private destination.
 - Keep plugin state in the database or configured disks so backups cover it; do not rely on file restore for anything outside `storage/app`.
 - During a core update expect maintenance mode; listen to `CoreUpdated` for post-update work and never call `down`/`up` yourself.
 - Never put `blocks.raw_html` in a default role for untrusted editors.

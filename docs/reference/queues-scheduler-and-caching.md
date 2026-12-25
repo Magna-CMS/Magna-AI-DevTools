@@ -12,7 +12,7 @@ Source of truth: `src/Magna/MagnaServiceProvider.php` (~221-235), `Settings/Perf
 
 - `PerformanceSettings` (admin Settings → Performance, DB-backed): `cache_driver` (`'file'|'database'|'redis'`, default `database`), `queue_connection` (`'sync'|'database'|'redis'`, default `database`), `redis_host`, `redis_port`, `redis_password` (secret), `redis_database`, `octane_server`.
 - `PerformanceServiceProvider::boot()` overlays them on every request/console run: `cache.default`, `queue.default`, `octane.server` (+ `database.redis.default.*` when either driver is redis). It is skipped under unit tests and before install/before the `settings` table exists. So the `.env` `CACHE_STORE` / `QUEUE_CONNECTION` are only the pre-install fallback; the saved setting wins afterwards.
-- `config/queue.php`: default connection from `QUEUE_CONNECTION` (fallback `database`); `database` and `redis` connections use queue name `default` and `retry_after` 90 (env-overridable); failed jobs go to the `database-uuids` driver (`failed_jobs` table).
+- `config/queue.php`: default connection from `QUEUE_CONNECTION` (fallback `database`); `database` and `redis` connections use queue name `default`; failed jobs go to the `database-uuids` driver (`failed_jobs` table).
 - **No core job sets `onQueue()` or `onConnection()`**: all run on the `default` queue of the default connection. Only Message Lite lets the operator pick a queue (`message-lite.push.queue`, `message-lite.email.queue`, both `null` by default).
 - **Core registers its own drain.** `MagnaServiceProvider::boot()` adds, unless `queue.default === 'sync'`:
 
@@ -180,7 +180,7 @@ From `DeliveryController::deliveryResponse()` on every 200:
 | `Surrogate-Key` | space-separated surrogate keys (`SurrogateKeyCollector::headerValue()`), e.g. `type:article entry:01J… media:01J… locale:fr` |
 | `X-Cache` | `HIT` or `MISS` (application body cache, not the CDN) |
 
-There is no `Cache-Tag` header. Cloudflare's tag purge needs the CDN configured to read `Surrogate-Key` as its cache-tag header. Note that on an application cache `HIT` the collector only holds the keys known before the build (the `type:` key), so `entry:`/`media:` keys appear only on `MISS` responses; do not depend on them for purging. `SurrogateKeyCollector::cacheTagKeys()` maps keys to internal tags (`type:article` → `magna.delivery.type.article`, always plus `magna.delivery`).
+There is no `Cache-Tag` header. Cloudflare's tag purge needs the CDN configured to read `Surrogate-Key` as its cache-tag header. `SurrogateKeyCollector::cacheTagKeys()` maps keys to internal tags (`type:article` → `magna.delivery.type.article`, always plus `magna.delivery`).
 
 ### 3.6 EdgeCache (CDN purge)
 
@@ -226,7 +226,7 @@ Tag convention: the owning plugin tags a response via `Frontend\CacheCollector::
 - `magna.edge_cache.driver`, `magna.edge_cache.cloudflare.{zone_id,api_token}`, `magna.edge_cache.fastly.{service_id,api_token}`, `magna.edge_cache.varnish.{host,secret}` (secrets: never commit values).
 - `magna.settings.cache_store`.
 - `magna.render_budget.{max_resolvers,max_milliseconds,slow_milliseconds}` (public render budget, not a cache TTL).
-- `config/cache.php`: `default` (overridden at runtime by `PerformanceSettings::cache_driver`), `prefix`, store definitions (`array`, `database`, `file`, `redis`, …). `config/queue.php`: `default`, `connections.database|redis.retry_after`, `failed.driver`.
+- `config/cache.php`: `default` (overridden at runtime by `PerformanceSettings::cache_driver`), `prefix`, store definitions (`array`, `database`, `file`, `redis`, …). `config/queue.php`: `default`, `connections`, `failed.driver`.
 - Cache TTL constants are code constants (body 300, grace 600, lock 10, ETag 3600), not config.
 
 ## Rules for agents

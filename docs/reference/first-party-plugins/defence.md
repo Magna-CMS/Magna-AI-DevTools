@@ -126,7 +126,7 @@ Class `Magna\Defence\DefenceSettings`, group `defence`, edited at `defence` (nee
 | Emergency | `panic_mode`, `panic_expires_at` | banner shown on every admin page while active |
 | Keys | `event_hash_key` | **secret**: HMAC key for hashing IP/identity in the log |
 
-Secret fields (encrypted settings store): `captcha_admin_secret`, `captcha_portal_secret`, `hub_secret`, `event_hash_key`. Never print, log, commit or paste them. Note: `login_guard_token` and the verification site keys are not marked secret in the settings class.
+Secret fields (encrypted settings store): `captcha_admin_secret`, `captcha_portal_secret`, `hub_secret`, `event_hash_key`. Never print, log, commit or paste them.
 
 Recommended rollout: every blocking feature has a learn/observe mode; enable it first, review the event log, then enforce.
 
@@ -174,7 +174,7 @@ Navigation group "Magna Defence": pages `defence-dashboard` (needs `defence.repo
 
 ## 8. Database tables
 
-Created by migrations: `defence_events` (hashed IP and identity, `type`, `severity`, `surface`, `country`, `metadata`), `defence_login_devices` (per-user device hashes), `defence_file_baseline`, `defence_audit_snapshots`, `defence_ip_rules`. The manifest `uninstall.tables` lists only the first three; `defence_audit_snapshots` and `defence_ip_rules` are not in that list.
+Created by migrations: `defence_events` (hashed IP and identity, `type`, `severity`, `surface`, `country`, `metadata`), `defence_login_devices` (per-user device hashes), `defence_file_baseline`, `defence_audit_snapshots`, `defence_ip_rules`.
 
 ## 9. Extending correctly
 

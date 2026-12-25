@@ -4,7 +4,7 @@
 
 Extends the "Media" section of [platform-services.md](platform-services.md) (ingest call, `MediaUrlResolver` signatures, preset registration, `RegistersMediaSources`), which is not repeated. This doc covers limits, the full ingest pipeline behaviour, conversion jobs, serving routes and headers, CDN, SVG handling, events and upload entry points.
 
-Source of truth: `src/Magna/Media/` (`MediaIngestor.php`, `MediaTypePolicy.php`, `MediaUrlResolver.php`, `ConversionPreset.php`, `ConversionPresetRegistry.php`, `MediaServiceProvider.php`, `Jobs/ProcessMediaConversionJob.php`, `Console/MediaReconvertCommand.php`, `Http/Controllers/MediaServeController.php`, `Events/`), `src/Magna/Settings/MediaSettings.php`, `StorageSettings.php`, `UrlSettings.php`, `src/Magna/Management/`, `src/Magna/Admin/Resources/Media/CreateMedia.php`, `config/magna.php` (`media.disk`).
+Source of truth: `src/Magna/Media/` (`MediaIngestor.php`, `MediaTypePolicy.php`, `MediaUrlResolver.php`, `ConversionPreset.php`, `ConversionPresetRegistry.php`, `MediaServiceProvider.php`, `Jobs/ProcessMediaConversionJob.php`, `Console/MediaReconvertCommand.php`, `Http/Controllers/MediaServeController.php`, `Events/`), `src/Magna/Settings/MediaSettings.php`, `UrlSettings.php`, `src/Magna/Management/`, `src/Magna/Admin/Resources/Media/CreateMedia.php`, `config/magna.php` (`media.disk`).
 
 ## 1. Data model
 - `Magna\Media\Media`: table `magna_media`, ULID `id` (`HasUlids`), `SoftDeletes`. Columns: `folder_id`, `uploaded_by`, `disk`, `path`, `filename`, `original_filename`, `mime_type`, `size`, `width`, `height`, `alt`, `title`, `metadata` (array), timestamps, `deleted_at`. Relations: `folder()`, `uploader()`, `conversions()`. `isImage()` is true for any `image/*` except `image/svg+xml`.
@@ -21,7 +21,7 @@ Pipeline order in `MediaIngestor::ingest()`: finfo MIME sniff -> allowlist -> si
 - **Verbatim types**: heic, heif, tiff, bmp get Imagick metadata stripping only when Imagick exists, else stored as-is; PDF, archives, office, text, audio/video are stored byte-for-byte with no content scan.
 - `MediaSettings` other fields: `webp_enabled` (default true), `avif_enabled` (default **false**).
 - Disk: `ingest(..., ?string $disk)` else `config('magna.media.disk')` (env `MAGNA_MEDIA_DISK`, default `public`).
-- `StorageSettings` (`disk` default `'local'`, `s3_key`, `s3_secret`, `s3_bucket`, `s3_region`, `s3_url`) is edited in admin Settings but is **not read by the ingest/serve path** (verified: ingest reads `config('magna.media.disk')`; `StorageSettings` is read only by the settings page and the backup collision checks). Do not assume changing it moves media.
+- The media disk is the `$disk` argument or `config('magna.media.disk')`.
 
 ## 3. Conversions
 - `ConversionPreset(string $name, int $width, int $height, bool $fit = true, bool $generateWebP = true, bool $generateAvif = true)`, all `readonly`. Built-ins registered in `MediaServiceProvider::register()`: `thumb` 150x150 fit, `card` 600x400 fit, `hero` 1920x1080 `fit: false`. `fit: true` = `cover()` crop to exact size; `fit: false` = `scaleDown()` keeping aspect ratio. Register more at plugin `boot()` via `ConversionPresetRegistry::register()` (same name replaces).
@@ -58,17 +58,17 @@ Routes (declared in `MediaServiceProvider::boot()`, outside the `web`/`api` grou
 Raw disk URLs (`/storage/media/...` for `public` disk) are served by the web server directly, bypassing the controller entirely. That is why only inline-safe types may use them.
 
 ### CDN
-`UrlSettings::cdn_url` (default `''`, e.g. `https://cdn.example.com`): when set, `publicUrl()` and `srcset()` prefix every media/conversion **path** with it (`<cdn>/media/2026/12/<ulid>.jpg`). The CDN must mirror the storage disk's public tree. Two consequences: the CDN branch is evaluated **before** the inline-safe check, so SVG and verbatim-stored types get a raw CDN URL with no attachment/nosniff headers from Magna (set them at the CDN); and private-disk media must never be given a CDN origin, use `signedUrl()`.
+`UrlSettings::cdn_url` (default `''`, e.g. `https://cdn.example.com`): when set, `publicUrl()` and `srcset()` prefix every media/conversion **path** with it (`<cdn>/media/2026/12/<ulid>.jpg`). The CDN must mirror the storage disk's public tree. Deployment notes: the CDN branch is evaluated **before** the inline-safe check, so SVG and verbatim-stored types get a raw CDN URL; configure the CDN to send `X-Content-Type-Options: nosniff` and attachment disposition for those types. Private-disk media must not be given a CDN origin; use `signedUrl()`.
 
 ## 5. SVG handling (integration level)
-- Content-sniffed `image/svg+xml` is sanitised with `enshrined\svgSanitize\Sanitizer` (scripts, event handlers, foreign objects removed; `removeRemoteReferences(true)`) before storage. Sanitiser result empty/false -> `MediaIngestException`. Plain `<image href="https://...">` external references are accepted (documented accepted risk in core's security audit notes).
+- Content-sniffed `image/svg+xml` is sanitised with `enshrined\svgSanitize\Sanitizer` (scripts, event handlers, foreign objects removed; `removeRemoteReferences(true)`) before storage. Sanitiser result empty/false -> `MediaIngestException`.
 - SVG is never converted, has no `width`/`height`, and is served as a download, so it cannot be used as an inline `<img>` through `MediaServeController`. Use it from a theme only via a URL you control; do not embed user SVG markup inline in Blade.
 
 ## 6. Upload entry points
 | Entry | Path | Notes |
 |---|---|---|
 | Management API | `POST /api/v1/manage/media` (multipart: `file`, optional `alt`, `title`, `folder_id`) | `Gate::authorize('media.upload')`; ingest errors -> 422 `{message}`; success 201 `{data: MediaResource}`; fires `MediaCreated` and an audit entry `media.uploaded`. `GET /api/v1/manage/media/{media}` (`media.view`), `DELETE /api/v1/manage/media/{media}` (`media.delete`, fires `MediaDeleted`, audit `media.deleted`), folder routes `GET|POST /api/v1/manage/media/folders`, `DELETE .../folders/{folder}`. |
-| Admin Media resource | Filament form -> `CreateMedia::handleRecordCreation()` | Filament's `FileUpload` first writes the raw file to disk `public` under `media/` (accepted types jpeg/png/gif/webp/avif/svg/pdf, max 100 MB), then the page calls `MediaIngestor::ingest(..., disk: 'public')` and deletes the raw file. Disk is hard-coded `public`, not `magna.media.disk`. Does not dispatch `MediaCreated`. |
+| Admin Media resource | Filament form -> `CreateMedia::handleRecordCreation()` | Accepted types jpeg/png/gif/webp/avif/svg/pdf, max 100 MB; the page calls `MediaIngestor::ingest(..., disk: 'public')`. Disk is `public`, not `magna.media.disk`. Does not dispatch `MediaCreated`. |
 | Media picker | `Livewire` component `magna-media-picker` (`MediaPickerModal`) | picker URLs use `Storage::disk($m->disk)->url($m->path)`. |
 | Plugin code | `IngestsMedia::ingestToMedia(?string $path, string $disk = 'public')` trait, or inject `MediaIngestor` | prefer `MediaIngestor` directly |
 
@@ -87,7 +87,7 @@ Files a plugin stores outside `MediaIngestor` are declared with `RegistersMediaS
 - Add new presets in a plugin `boot()` and tell the operator to run `php artisan magna:media:reconvert --preset=<name>`; do not expect on-demand generation.
 - A working queue worker is required for conversions; do not assume `srcset` is populated immediately after upload.
 - Do not rely on AVIF output being referenced anywhere; only webp is linked.
-- Do not set `cdn_url` for installs with private media, and set `nosniff` plus attachment-disposition for SVG/verbatim types at the CDN.
+- Do not set `cdn_url` for installs with private media; configure `nosniff` and attachment disposition for SVG/verbatim types at the CDN.
 - Never inline user SVG into HTML; keep SVG as a downloaded/linked asset.
 - If your code ingests files, dispatch `MediaCreated` (and `MediaDeleted` on removal) so delivery caches and webhooks stay correct.
-- Do not treat `StorageSettings` as the media disk switch; the effective disk is `config('magna.media.disk')` / the `$disk` argument.
+- The effective media disk is `config('magna.media.disk')` / the `$disk` argument.

@@ -20,7 +20,7 @@ Source of truth: `plugins-dev/magna/plugin-manager/` (`src/PluginManagerPlugin.p
 
 Runtime needs (README): PHP `zip` extension; `symfony/filesystem`. A Composer binary is optional (needed only when the uploaded plugin requires extra Composer packages).
 
-Access control is the core permission **`plugins.manage`**, checked in `CorePluginsPage::canAccess()` and in both header actions' `->authorize(...)`. The plugin declares no permission of its own. (The manifest description says "owner role"; the code checks `plugins.manage`, not a role name.)
+Access control is the core permission **`plugins.manage`**, checked in `CorePluginsPage::canAccess()` and in both header actions' `->authorize(...)`. The plugin declares no permission of its own.
 
 ## 2. SDK contracts implemented
 

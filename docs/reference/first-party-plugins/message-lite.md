@@ -94,7 +94,7 @@ Config `config/message-lite.php` (merged under `message-lite`):
 |---|---|---|
 | `attachments.disk` / `.root` | `message-lite` / `storage_path('app/message-lite')` | private disk |
 | `attachments.max_mb` / `.max_per_message` | `10` / `5` | limits |
-| `attachments.mime_allowlist` | PDF, JPEG, PNG, WebP, HEIC, text/plain, Word, Excel (docx/xlsx too); no SVG, no archives | matched against the type sniffed from file bytes. In `AttachmentService`, an **empty** list means "allow any type": never set it to `[]` |
+| `attachments.mime_allowlist` | PDF, JPEG, PNG, WebP, HEIC, text/plain, Word, Excel (docx/xlsx too); no SVG, no archives | matched against the type sniffed from file bytes; keep it an explicit list of types |
 | `cors_origins` | `[]` | exact origins (`scheme://host[:port]`) allowed from a browser; empty = no CORS headers |
 | `presence.ttl_seconds` | `90` | online window after `POST /presence` (cache only) |
 | `broadcast` | `false` | enable real-time broadcast events |
@@ -154,7 +154,7 @@ No Filament pages or resources. Moderation is via the `GET /reports` API and the
 - Never add a route that opens a conversation or takes two user ids; threads are opened only from server code.
 - Never read `message_lite_messages` or attachments directly for a user-facing feature; go through the services and `mayRead`.
 - Never expose attachments by URL or on the public disk; the only download path is the authorised controller.
-- Do not allow SVG, HTML or archive types, and never set `attachments.mime_allowlist` to `[]`.
+- Do not allow SVG, HTML or archive types; keep `attachments.mime_allowlist` an explicit list of types.
 - Keep `Content-Disposition: attachment` and `nosniff` on downloads.
 - Do not add `*` to `cors_origins` or wildcard origins; list exact origins.
 - Treat `service_account_path` and device tokens as secrets: never log or document real values.

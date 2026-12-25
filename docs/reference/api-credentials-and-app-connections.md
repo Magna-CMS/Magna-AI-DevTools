@@ -87,8 +87,10 @@ rules.
   `DenyManagementCrossOriginMiddleware`) — management credentials belong on a
   server, never in browser JavaScript or a shipped mobile bundle.
 - Delivery routes use the CORS policy in `config/cors.php`.
-- `allowed_origins` exists on the `api_keys` table but is **not enforced by
-  core 1.7** — do not rely on it as a security control.
+- `allowed_origins` is an optional per-key origin allowlist for delivery keys,
+  enforced from core 1.7.8. Requests without an `Origin` header are not
+  restricted, so it limits browser use of a leaked key and is not
+  authentication.
 
 ## Choosing and storing credentials (rules for agents)
 
