@@ -11,6 +11,8 @@ declare(strict_types=1);
  * admin, sdk, webhooks, config, plugins.
  *
  * Output is meant to be pasted into docs; re-run it when the inventory changes.
+ * E-mail addresses and hostnames in cells are redacted. An inventory generated
+ * with --all-plugins covers proprietary plugins: never paste from it.
  */
 
 $argv0 = array_slice($argv, 1);
@@ -45,6 +47,7 @@ function cell(mixed $v): string
         $v = implode(', ', array_map(static fn ($x) => is_scalar($x) ? (string) $x : json_encode($x), $v));
     }
 
+    $v = preg_replace('/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/', '[redacted]', (string) $v) ?? '';
     $v = preg_replace('/\b(?!(?:[\w-]+\.)*(?:example|github|laravel|php|filamentphp|composer|packagist|mozilla|w3|schema|json-schema|google|cloudflare|bing|indexnow|sitemaps|yoast|wordpress)\.[a-z]+\b)[\w-]+(?:\.[\w-]+)*\.(?:dev|com|io|net|app|org|co|in)\b/i', '[redacted]', (string) $v) ?? '';
 
     return str_replace(['|', "\n"], ['\\|', ' '], trim($v));
