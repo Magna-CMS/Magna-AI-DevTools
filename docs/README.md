@@ -24,6 +24,7 @@ Pick the file for your task. Each states the core/SDK version it was verified ag
 - `reference/content-and-delivery.md` — schemas, Entry API, revisions, scheduling, translations, delivery API
 - `reference/blocks-builder-themes.md` — block format, builder, dynamic tags/data sources, themes internals, site kits
 - `reference/platform-services.md` — auth/permissions, users, settings, media, audit, privacy, notifications, webhooks, backup
+- `reference/api-credentials-and-app-connections.md` — API key pairs (client id + secret), bearer tokens, scopes, rate limits, storing third-party client secrets
 - `reference/plugin-runtime-and-distribution.md` — plugin manager, validation, management API, test helpers, marketplace, licensing, updater, installer
 
 ## Contributing to core
