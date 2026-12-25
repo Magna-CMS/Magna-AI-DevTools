@@ -221,7 +221,8 @@ function docFirstLine(?string $doc): string
         $line = trim($line, " \t/*");
 
         if ($line !== '' && ! str_starts_with($line, '@')) {
-            return $line;
+            // Public-safety: never let private hostnames through doc comments.
+            return preg_replace('/\b(?!(?:[\w-]+\.)*(?:example|github|laravel|php|filamentphp|composer|packagist|mozilla|w3|schema|json-schema|google|cloudflare|bing|indexnow|sitemaps|yoast|wordpress)\.[a-z]+\b)[\w-]+(?:\.[\w-]+)*\.(?:dev|com|io|net|app|org|co|in)\b/i', '[redacted]', $line) ?? '';
         }
     }
 

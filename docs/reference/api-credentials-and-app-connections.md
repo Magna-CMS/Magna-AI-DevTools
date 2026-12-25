@@ -5,7 +5,7 @@
 > `src/Magna/Auth/Http/Controllers/ApiTokenController.php`,
 > `src/Magna/Admin/Resources/ApiKeyResource.php`.
 
-External apps (mobile apps, a headless frontend, an ERP, a sync service)
+External apps (mobile apps, a headless frontend, an accounting system, a sync service)
 authenticate to Magna's HTTP APIs with one of two credential types. Both carry
 a **scope**: `delivery` (read published content) or `management` (read/write
 through the management API).

@@ -45,7 +45,9 @@ function cell(mixed $v): string
         $v = implode(', ', array_map(static fn ($x) => is_scalar($x) ? (string) $x : json_encode($x), $v));
     }
 
-    return str_replace(['|', "\n"], ['\\|', ' '], trim((string) $v));
+    $v = preg_replace('/\b(?!(?:[\w-]+\.)*(?:example|github|laravel|php|filamentphp|composer|packagist|mozilla|w3|schema|json-schema|google|cloudflare|bing|indexnow|sitemaps|yoast|wordpress)\.[a-z]+\b)[\w-]+(?:\.[\w-]+)*\.(?:dev|com|io|net|app|org|co|in)\b/i', '[redacted]', (string) $v) ?? '';
+
+    return str_replace(['|', "\n"], ['\\|', ' '], trim($v));
 }
 
 function table(array $head, array $rows): void
@@ -57,7 +59,7 @@ function table(array $head, array $rows): void
     }
 }
 
-$short = static fn (string $c): string => substr($c, (int) strrpos($c, '\\') + 1 ?: 0);
+$short = static fn (string $c): string => (($p = strrpos($c, '\\')) === false ? $c : substr($c, $p + 1));
 $keep = static fn (array $r): bool => ($origin === null || ($r['origin'] ?? null) === $origin)
     && ($filter === null || str_contains(json_encode($r, JSON_UNESCAPED_SLASHES), $filter));
 
