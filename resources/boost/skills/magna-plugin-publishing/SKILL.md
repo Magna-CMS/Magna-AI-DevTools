@@ -9,10 +9,10 @@ Read `vendor/magna-cms/devtools/docs/plugin-development/packaging.md` and `pitfa
 
 ## Release checklist
 
-1. **Gates green**: `composer plugin-check -- vendor/package`; `php artisan magna:plugin:validate vendor/package --json` clean (themes: `magna:theme:check`).
+1. **Gates green**: `composer plugin-check -- vendor/package`; `php artisan magna:plugin:validate vendor/package --json` clean (themes: `magna:theme:check`, Pages plugin).
 2. **Versions agree**: `magna.json` (or `theme.json`) `version` == the tag you will push == CHANGELOG entry. Releases step the patch digit unless a minor/major bump is an explicit decision.
 3. **Compatibility honest**: `compat.magna` reflects the newest core API you use; composer.json requires `magna-cms/plugin-sdk` with a low caret (`^1.0`) — the host core owns the SDK.
-4. **Default branch manifest accurate**: the marketplace reads magna.json from the default branch. Do not leave a next-version manifest there when publishing.
+4. **Default branch manifest accurate**: do not leave a next-version manifest on the default branch when publishing; do dev work on a separate branch.
 5. **Uninstall complete**: `uninstall.tables` / `contentTypes` list everything you create.
 6. **Package**: zip with PHP `ZipArchive`, forward-slash entries, no `vendor/`, `node_modules/`, `tests/`, VCS or local tool files. Generate a `.sha256` sidecar.
 7. **Tag and push**: annotated tag `vX.Y.Z` (or the repo's established tag style). Never force-move a published tag; fix mistakes with a new patch release.
