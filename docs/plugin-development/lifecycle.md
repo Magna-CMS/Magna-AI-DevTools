@@ -20,6 +20,10 @@ source of truth for transitions:
 | `magna:plugin:info <name>` | Metadata, dependencies, status |
 | `magna:plugin:doctor` | Health: files present, autoload OK, dependencies satisfied, record drift |
 
+`list`, `info` and `doctor` query the application database and fail on a site
+that is not installed yet (no database). `magna:plugin:validate` does not need
+one.
+
 ## Boot
 
 On each request, `PluginManager` boots enabled plugins in dependency order

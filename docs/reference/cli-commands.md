@@ -131,6 +131,7 @@ The scheduler runs only if the host calls `php artisan schedule:run` every minut
 
 ## Rules for agents
 - Prefer `--json` output (`magna:plugin:validate --json`) when you need to parse results.
+- `magna:plugin:list`, `info` and `doctor` need the application database (they fail on a site that is not installed yet); `magna:plugin:validate` does not.
 - Run `magna:plugin:validate` and `magna:plugin:doctor` after any manifest, dependency or boot-order change; run `magna:theme:check` after any theme view change; run `magna:schema:diff` before `magna:schema:sync`.
 - Never invent a `magna:*` command: confirm with `php artisan list magna` on the checkout, or the table above.
 - Never run destructive commands (`--purge`, `--allow-destructive`, `magna:privacy:erase`, `magna:core:rollback`, `magna:core:repair`) without explicit user approval in the conversation.

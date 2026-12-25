@@ -217,6 +217,8 @@ Run `php artisan <cmd> --help` for the live signature. Verified against source:
 | `magna:plugin:validate` | `{name?} {--all} {--json} {--strict}` | **Static**, release/CI gate over *discovered* manifests (see below). |
 | `magna:plugin:doctor` | `{name?}` | **Runtime** health of *enabled* records (see below). |
 
+`list`, `info` and `doctor` query the `plugins` table, so they fail on a site with no database yet; `validate` works without one.
+
 ### validate — what it checks
 - Per target: `compat.magna` satisfied by the running core → error `Requires Magna ^x, but core is 1.7.y.`
 - Whole discovered set: `DependencyResolver::resolveBootOrder` → graph error (missing/unsatisfied requires, conflict, cycle) attached to the first target.
