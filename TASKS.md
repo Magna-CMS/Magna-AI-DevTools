@@ -25,7 +25,7 @@ the PR that completes it.
 ### Distribution
 - [ ] SDK copy: add `resources/boost/guidelines/core.blade.php` + `resources/boost/skills/` to `Magna-CMS/Magna-Plugin-SDK` (additive, no code change), plus a script in this repo `bin/sync-to-sdk.php` that copies them. Release as an SDK patch.
 - [ ] Core adoption: add `magna-cms/devtools` to core's `require-dev` (core's composer.json has local modifications on the owner's machine — the owner applies this change), then run `php artisan boost:install` in core and commit the generated agent config the project already tracks.
-- [ ] Pickup proof: in a fresh Laravel/Magna project that requires the SDK + this package directly, run `php artisan boost:install`; confirm both packages are listed under third-party guidelines/skills and the five skills land in the agent's skills directory. Record the output in the PR.
+- [x] Pickup proof: in a fresh Laravel/Magna project that requires the SDK + this package directly, run `php artisan boost:install`; confirm both packages are listed under third-party guidelines/skills and the five skills land in the agent's skills directory. Record the output in the PR.
 
 ## Phase 2 — MCP + installer
 - [ ] doc-lint script (see PLAN.md) + CI job against core main (seed: `bin/inventory.php`, `docs/COVERAGE.md`; still to do: the linter that checks cited paths/classes/commands and the CI job)
