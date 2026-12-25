@@ -1,13 +1,13 @@
-{
+﻿{
     "name": "magna-cms/devtools",
-    "description": "Magna AI DevTools — makes AI coding agents (Claude Code, Cursor, Codex, Copilot) Magna-aware for plugin and theme development.",
+    "description": "Magna AI DevTools â€” makes AI coding agents (Claude Code, Cursor, Codex, Copilot) Magna-aware for plugin and theme development.",
     "type": "library",
     "keywords": ["magna", "magna-cms", "ai", "devtools", "mcp", "boost", "plugin-development", "theme-development"],
     "license": "MIT",
-    "homepage": "https://github.com/Magna-CMS/devtools",
+    "homepage": "https://github.com/Magna-CMS/Magna-AI-DevTools",
     "support": {
-        "issues": "https://github.com/Magna-CMS/devtools/issues",
-        "source": "https://github.com/Magna-CMS/devtools"
+        "issues": "https://github.com/Magna-CMS/Magna-AI-DevTools/issues",
+        "source": "https://github.com/Magna-CMS/Magna-AI-DevTools"
     },
     "authors": [
         { "name": "Magna Team" }
