@@ -1,16 +1,16 @@
 # Magna Pages (`magna-cms/pages`)
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26), Pages plugin 0.9.4-alpha.
 
 The plugin that turns a headless Magna install into a rendered website: it serves public pages, owns the visual page builder, templates (headers/footers/parts/popups/collection templates), menus, redirects, a guest page cache, global styles, review/publish workflow, edit locks, experiments, site kits and theme tooling. It is the largest first-party plugin; this file maps its public surface and integration points. Builder internals, block document format, theme layout and site-kit file format are in [blocks-builder-themes.md](../blocks-builder-themes.md) — not repeated here. User docs ship in the plugin's `docs/01..10-pages-*.md`.
 
-Source of truth: `plugins-dev/magna/pages/` (`magna.json`, `src/PagesPlugin.php`, `src/PagesSettings.php`, `routes/web.php`, `routes/api.php`, `schemas/*.json`, `database/migrations/*`, `src/Http/Controllers/*`, `src/Builder/*`, `src/Render/*`, `src/Cache/*`, `src/SiteKit/*`, `src/Themes/*`).
+Source: https://github.com/Magna-CMS/Magna-Pages (`magna.json`, `src/PagesPlugin.php`, `src/PagesSettings.php`, `routes/web.php`, `routes/api.php`, `schemas/*.json`, `database/migrations/*`, `src/Http/Controllers/*`, `src/Builder/*`, `src/Render/*`, `src/Cache/*`, `src/SiteKit/*`, `src/Themes/*`).
 
 ## 1. Manifest facts
 
 | Key | Value |
 |---|---|
-| name / version | `magna-cms/pages` / `0.9.5-alpha`, license `proprietary` |
+| name / version | `magna-cms/pages` / `0.9.4-alpha`, license `proprietary` (source is public) |
 | compat | `magna >=1.6.2 <2.0`, `php ^8.3` |
 | entry | `Magna\Pages\PagesPlugin` |
 | provides | `settingsPages`, `adminNavigation`, `contentTypes: ["page","pages_template"]` (no `apiRoutes` flag, yet `routes/api.php` is loaded: `/api/v1/pages/...`) |
@@ -52,14 +52,14 @@ Per-patch authorization is by operation kind (`PatchClassifier` → `PatchAuthor
 | Collection mounts | setting `collection_mounts` `[{type, prefix}]` serves `/{prefix}` archive and `/{prefix}/{slug}` for content types whose schema is `publiclyRenderable`; collection templates are `pages_template` rows with `kind=collection` |
 | Site kits | plugins add rows via `RegistersSiteKitSections`/`SiteKitSection` (key must be `plugin:entity`; duplicate keys fail). `magna:site:export|diff|sync` handle pages, templates, menus, site settings plus registered sections |
 | Theme content | core contracts bound here: demo-content install/update/remove and theme audit (`magna:theme:check`) |
-| Cache | Pages caches guest GET/HEAD pages (header `X-Magna-Cache: hit` on hits). Invalidate by dispatching `Magna\Frontend\Events\PublicContentChanged::tagged([...tags], 'your/plugin')`; announce moved URLs with `PublicUrlsMoved::dispatch($moves, 'your/plugin')` so redirects are recorded |
+| Cache | Pages caches guest GET/HEAD pages (header `X-Magna-Cache`: `hit`, `miss` or `bypass`). Invalidate by dispatching `Magna\Frontend\Events\PublicContentChanged::tagged([...tags], 'your/plugin')`; announce moved URLs with `PublicUrlsMoved::dispatch($moves, 'your/plugin')` so redirects are recorded |
 | SEO | `Seo\PagesSeoIntegration::register`, `PagesSeoSource`/`PagesSeoHead` feed the optional SEO plugin; `Render\DocumentHead` collects head fragments |
 | Consent | setting `integrations` `[{handle,label,category,src}]`; `necessary` loads always, `analytics`/`marketing` render inert until consent; only `https://` sources survive `ConsentScripts` |
 | Layout parts | headers/footers/parts/popups are `pages_template` entries (`kind` ∈ part, page, collection, popup, system; `role` ∈ generic, header, footer; `behaviour` json) |
 
 Content type fields. `page`: `title` (text, required), `slug` (slug from title), `meta_title`, `meta_description`, `template` (text), `blocks_data` (blocks), `page_settings` (json). `pages_template`: `title`, `slug` (handle), `kind`, `role`, `behaviour`, `blocks_data`, `page_settings`.
 
-Events fired by this plugin: none are declared (inventory shows none). It listens only (§2).
+Events fired by this plugin for others to hook: none declared. It listens only (§2).
 
 ## 4. Settings
 
@@ -101,7 +101,7 @@ Public:
 | Method | URI | Name | Notes |
 |---|---|---|---|
 | GET | `/api/v1/pages/menus/{handle}` | `pages.api.menus.show` | no auth by design (same public navigation as the site); `handle` `[a-z0-9_-]+`; 404 `{"message":"Menu not found."}`; JSON `{handle, name, items:[{label,url,target,title_attr,css_class,rel,description,children}]}` |
-| POST | `/pages-experiments/track` | `pages.experiments.track` | public, CSRF exempt, `throttle:60,1`; body `experiment`, `variant`, `event` (`exposure`\|`conversion`); always 204; counts only for variants already registered in `pages_experiment_stats` |
+| POST | `/pages-experiments/track` | `pages.experiments.track` | public, CSRF exempt, rate-limited; body `experiment`, `variant`, `event` (`exposure`\|`conversion`); always 204; counts only for variants already registered in `pages_experiment_stats` |
 | any (fallback) | `/{fallbackPlaceholder}` | `pages.web.show` | `PageController`: maintenance gate → page cache → locale-prefix split (`/fr/about`) → redirects → page/collection/frontend-page resolution → 404 page |
 
 Builder (all behind `auth`; every action additionally `Gate::authorize(<permission>)`; same session and CSRF as the panel, no bearer token). Route families under `/pages-builder`:
@@ -121,7 +121,7 @@ Builder (all behind `auth`; every action additionally `Gate::authorize(<permissi
 | Media | `GET/POST media` | `media.view` / `media.upload` |
 | Preview | `POST /pages-preview` (`pages.web.preview`, `auth`) | `blocks.preview` |
 
-Locks expire after 90 s without a heartbeat; saving, publishing, page settings and restore need the lock. These endpoints are plugin-internal (consumed by the bundled SPA); do not build integrations on them.
+Locks expire without a heartbeat; saving, publishing, page settings and restore need the lock. These endpoints are plugin-internal (consumed by the bundled SPA); do not build integrations on them.
 
 ## 7. Admin pages
 
