@@ -56,3 +56,7 @@ pint clean, phpstan zero errors at the plugin's level, full plugin suite green, 
 - Patch core to make a plugin work — use or propose a contract.
 - Use Spatie permissions, Policy classes, `App\Models\User`, or `.env` for admin-editable values.
 - Add `@phpstan-ignore`, baselines, `--no-verify`, or lower a phpstan level.
+
+## Lookup catalogues
+
+Before guessing a command, route, permission, setting, event or job name, look it up: `docs/reference/cli-commands.md`, `http-api.md`, `http-api-management.md`, `events-and-hooks.md`, `settings-and-permissions.md`, `queues-scheduler-and-caching.md`, and `docs/reference/first-party-plugins.md` (map of every feature to its doc: `docs/COVERAGE.md`).

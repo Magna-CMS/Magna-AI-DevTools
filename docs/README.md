@@ -27,6 +27,20 @@ Pick the file for your task. Each states the core/SDK version it was verified ag
 - `reference/api-credentials-and-app-connections.md` — API key pairs (client id + secret), bearer tokens, scopes, rate limits, storing third-party client secrets
 - `reference/plugin-runtime-and-distribution.md` — plugin manager, validation, management API, test helpers, marketplace, licensing, updater, installer
 
+## Reference catalogues (generated from source — look things up here)
+- `reference/cli-commands.md` — every `magna:*` and first-party plugin command, signatures and options
+- `reference/http-api.md` — delivery API, tokens, OpenAPI, core web routes, plugin route tables, errors, pagination, CORS
+- `reference/http-api-management.md` — every `/api/v1/manage` endpoint: fields, permissions, responses
+- `reference/events-and-hooks.md` — core events and payloads, SDK hook-contract index, webhook catalogue, signature and retries
+- `reference/settings-and-permissions.md` — every Settings class and field (secrets marked), permission keys, seeded roles, config keys
+- `reference/queues-scheduler-and-caching.md` — queued jobs, scheduled tasks, response cache, ETag, surrogate keys, edge purge
+- `reference/security-and-operations.md` — security headers, CSP, 2FA, throttles, installer, backups and restore, core updater
+- `reference/frontend-forms-and-i18n.md` — form token and signed timestamp, public form POSTs, locales and translations
+- `reference/mail-and-notifications.md` — mail transports and settings, notification channels, admin bell
+- `reference/media-conversions-and-serving.md` — upload ingest, conversions, `/_media` serving, CDN
+- `reference/first-party-plugins.md` — index of per-plugin pages (`pages`, `forms`, `blog`, `docs`, `seo`, `message-lite`, `defence`, `plugin-manager`)
+- `COVERAGE.md` — feature-by-feature map of which doc covers what, with status
+
 ## Contributing to core
 - `core-development/overview.md` — repo layout and dev setup
 - `core-development/coding-standards.md` — enforced design rules

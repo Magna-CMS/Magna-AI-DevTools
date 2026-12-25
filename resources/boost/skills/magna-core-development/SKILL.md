@@ -40,3 +40,7 @@ Shrink-only ratchets (phpstan excludePaths, per-file `app()` counts, pinned clas
 ## Done means
 
 All four: pint clean, phpstan clean, full pest green, regression test for new behavior — each actually run and reported honestly.
+
+## Lookup catalogues
+
+Before guessing a command, route, permission, setting, event or job name, look it up: `docs/reference/cli-commands.md`, `http-api.md`, `http-api-management.md`, `events-and-hooks.md`, `settings-and-permissions.md`, `queues-scheduler-and-caching.md`, and `docs/reference/first-party-plugins.md` (map of every feature to its doc: `docs/COVERAGE.md`).
