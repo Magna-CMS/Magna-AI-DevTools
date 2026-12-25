@@ -1,6 +1,6 @@
 # Media: conversions, URLs and serving
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 Extends the "Media" section of [platform-services.md](platform-services.md) (ingest call, `MediaUrlResolver` signatures, preset registration, `RegistersMediaSources`), which is not repeated. This doc covers limits, the full ingest pipeline behaviour, conversion jobs, serving routes and headers, CDN, SVG handling, events and upload entry points.
 
@@ -14,7 +14,7 @@ Source of truth: `src/Magna/Media/` (`MediaIngestor.php`, `MediaTypePolicy.php`,
 ## 2. Ingest rules (exact behaviour)
 Pipeline order in `MediaIngestor::ingest()`: finfo MIME sniff -> allowlist -> size cap -> pixel guard -> process -> store -> `Media` row -> dispatch conversions.
 
-- **Allowlist** (`MIME_EXTENSIONS`, 41 types): jpeg, png, gif, webp, avif, svg, heic, heif, tiff, bmp; pdf; mp4, webm, ogv, mov, avi, mkv; mp3, ogg, wav, weba, m4a, flac, aac; zip, 7z, rar, gz, tar; doc/docx, xls/xlsx, ppt/pptx, odt/ods/odp, rtf, csv, txt. Absent by design: HTML, PHP, JS, executables. Unknown MIME -> `MimeTypeNotAllowedException`.
+- **Allowlist** (`MIME_EXTENSIONS`, 41 types): jpeg, png, gif, webp, avif, svg, heic, heif, tiff, bmp; pdf; mp4, webm, ogv, mov, avi, mkv; mp3, oga, wav, weba, m4a, flac, aac; zip, 7z, rar, gz, tar; doc/docx, xls/xlsx, ppt/pptx, odt/ods/odp, rtf, csv, txt. Absent by design: HTML, PHP, JS, executables. Unknown MIME -> `MimeTypeNotAllowedException`.
 - **Size caps** (`MediaSettings`, bytes, evaluated per MIME): `max_image_upload_bytes` 20 971 520 (any `image/*` except SVG), `max_svg_upload_bytes` 2 097 152, `max_document_upload_bytes` 52 428 800 (everything else, including audio/video). Over cap -> `MediaIngestException`.
 - **Pixel guard**: any raster over 40 000 000 pixels (`getimagesize` header) -> `MediaIngestException`.
 - **Re-encode** (strips EXIF/payload) for jpeg, png, gif, webp, avif via Intervention GD at `MediaSettings::default_image_quality` (default 90). If the GD build cannot decode the format (e.g. no AVIF) the upload is **refused**, not stored.
@@ -75,7 +75,7 @@ Raw disk URLs (`/storage/media/...` for `public` disk) are served by the web ser
 API media fields (`Magna\Media\Http\Resources\MediaResource`, used by the Management API): `url` = `publicUrl($media)`, `srcset` = `srcset($media)`.
 
 ## 7. Events
-`Magna\Media\Events\MediaCreated(public readonly Media $media, public readonly ?string $actorId = null)` and `MediaDeleted(same)`. Dispatched by the Management API controller only (verified: no other dispatcher in core `src`). `DeliveryServiceProvider` listens to both to invalidate delivery caches (`DeliveryCacheInvalidator::handleMediaCreated/handleMediaDeleted`). Webhook events `media.created` / `media.deleted` are listed in platform-services.md (the event-to-webhook wiring was not traced here). A plugin that ingests files itself and needs the same fan-out must dispatch `MediaCreated` itself.
+`Magna\Media\Events\MediaCreated(public readonly Media $media, public readonly ?string $actorId = null)` and `MediaDeleted(same)`. Dispatched by the Management API controller only (no other dispatcher in core `src`, so admin-panel uploads and deletes do not fire them). `DeliveryServiceProvider` listens to both to invalidate delivery caches (`DeliveryCacheInvalidator::handleMediaCreated/handleMediaDeleted`). Webhook events `media.created` / `media.deleted` are listed in platform-services.md (core's `WebhookEventSubscriber` turns the two events into those webhooks). A plugin that ingests files itself and needs the same fan-out must dispatch `MediaCreated` itself.
 
 ## 8. Plugin-owned files
 Files a plugin stores outside `MediaIngestor` are declared with `RegistersMediaSources` (see platform-services.md "Media sources"); declaring does not expose them.

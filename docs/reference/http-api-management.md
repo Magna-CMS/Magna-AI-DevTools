@@ -1,6 +1,6 @@
 # HTTP API reference — Management API (`/api/v1/manage`)
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 Every route registered by `src/Magna/Management/routes/api.php`: entries, revisions, media and folders, content types, settings, users and roles, webhooks and deliveries. Shared conventions (auth, error envelope, pagination, CORS, rate limits) are in [http-api.md](http-api.md) §1; credentials in [api-credentials-and-app-connections.md](api-credentials-and-app-connections.md). Permission keys: [settings-and-permissions.md](settings-and-permissions.md).
 
@@ -36,7 +36,7 @@ Resource shape (`EntryResource`): base keys `id, type, status, locale, author_id
 
 **Create/update body:** a flat JSON object of the type's field handles (`{"title":"Hello","body":"…"}`). Validation (`SchemaValidator`): each field's type rules; `required` fields are required on create only; on update only fields present are validated (`nullable` otherwise). Create also reads optional `locale` (must be one of `LocalizationSettings::available_locales`, else 422 `{"errors":{"locale":[…]}}`; empty = no locale); `locale` is ignored on update. Auto-slug fills a missing `slug`. A set encrypted field sent back as the redaction placeholder is dropped (= unchanged). Create: author = caller; status `draft` for draftable types, otherwise immediately `published`. Update of a **published** entry first records a revision. Errors: 422 `{"errors":…}`, 400 `{"message":…}` (schema/hierarchy rule violations such as slug path collisions).
 
-**Publish body:** optional `publish_at` (any string `Carbon::parse` accepts). A future time → status `scheduled`; otherwise published now. Publishing a draft copy (an entry with `draft_of`) merges it into its source entry. `publish_at` is not validated: an unparseable value is not a clean 422 (behaviour not verified).
+**Publish body:** optional `publish_at` (any string `Carbon::parse` accepts). A future time → status `scheduled`; otherwise published now. Publishing a draft copy (an entry with `draft_of`) merges it into its source entry immediately; `publish_at` is ignored for draft copies. `publish_at` is not validated: an unparseable value is not a clean 422 (behaviour not verified).
 
 **Unpublish:** 422 `{"message":"Entry is not published."}` unless status is `published`.
 
