@@ -1,6 +1,7 @@
 # Plugin Runtime, Distribution and Management
 
-> Written against Magna core 1.7.x, Plugin SDK 1.8.x. Source of truth: `src/Magna/Plugins`, `src/Magna/Management`, `src/Magna/Marketplace`, `src/Magna/Licensing`, `src/Magna/Updater`, `src/Magna/Install`, `src/Magna/Admin` (`PanelPath*`), `src/Magna/Testing` in core; `src/Plugins` in the Plugin SDK.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
+> Source of truth: `src/Magna/Plugins`, `src/Magna/Management`, `src/Magna/Marketplace`, `src/Magna/Licensing`, `src/Magna/Updater`, `src/Magna/Install`, `src/Magna/Admin` (`PanelPath*`), `src/Magna/Testing` in core; `src/Plugins` in the Plugin SDK.
 
 Audience: an AI agent that builds, tests, debugs or ships a Magna plugin. Where a document and the source disagree, the source wins; where something is only specified (not implemented) it is flagged.
 
@@ -150,19 +151,19 @@ Because boot reads the stored `manifest`, editing `magna.json` on disk has no ef
 
 Called from `PluginsServiceProvider::boot()` only when `Installer::isInstalled()`; returns immediately if the `plugins` table does not exist. Before that, the provider registers the SDK's PSR-4 prefix (`vendor/magna-cms/plugin-sdk`) on `PluginAutoloader`.
 
-1. `PluginSecurityGuard::capture()` — snapshots protected middleware aliases (`magna.api, magna.api.key, magna.security-headers, magna.admin-csp, magna.two-factor, magna.two-factor-enrolled, magna.force-https`), the `PermissionRegistry` instance, and whether `Login`/`Failed` listeners exist.
-2. Load `enabled = true` records; drop any for which `LicenseGate::refusesBoot(name, requires_license)` is true (cache-only, offline).
+1. `PluginSecurityGuard::capture()` — snapshots core's security-relevant bindings before any plugin code runs.
+2. Load `enabled = true` records; licensed plugins whose licence does not allow boot are skipped.
 3. `PluginBootOrder::resolve()` → dependency order; on a `DependencyException` it **logs and falls back to alphabetical order** (boot never refuses; enable() is where the graph is enforced).
 4. **Register pass**: for each plugin `PluginAutoloader::register($base_path)` (adds the plugin's composer PSR-4 prefixes so file-dropped plugins autoload even with no Composer), instantiate, `register()`. Any `Throwable` → plugin row set `enabled=false, disabled_at=now()`, log `Plugin [x] auto-disabled: class or files missing`, Filament component cache invalidated. Exception: during **maintenance mode** the plugin is only skipped for that request (mid-update vendor swaps).
 5. **Boot pass**: `boot()`, then `PluginRouteRegistrar::loadRoutes()` and `registerPermissions()`. A throw removes it from the booted set (logged `auto-disabled during boot`; the DB row stays enabled).
 6. `dispatchContracts()` → `PluginContractWirer::wire()` per plugin (a throw drops the plugin from the booted set).
-7. `PluginSecurityGuard::verify()` — reverts and logs `critical` any rebinding of `PermissionRegistry`, changed protected middleware alias, or `Event::forget(Login|Failed)`. A containment control, not a sandbox.
+7. `PluginSecurityGuard::verify()` — core reverts, and logs at `critical`, any plugin tampering with security middleware, the permission registry or authentication audit listeners. Never rebind or remove core security services from a plugin.
 
 **Routes (`PluginRouteRegistrar`)**: slug = package segment. A reserved slug ⇒ routes refused with a warning. `routes/api.php` → `Route::middleware('api')->prefix('api/v1/{slug}')`. `routes/web.php` → `Route::middleware('web')` at the **application root** (no prefix); if it displaces a pre-existing route signature core logs `critical` ("shadow pre-existing routes") — detection only, the route still wins. Manifest `permissions` are registered into `PermissionRegistry`.
 
 **Contract wiring (`PluginContractWirer`)** covers: `RegistersAdminNavigation` (container instance `magna.nav.{name}`), `schemas/` dir, `RegistersBlocks`, `RegistersDataSources`, `RegistersDynamicTags`, `RegistersDisplayConditions`, `ProvidesFrontendPages`, `ExtendsEntryForm` (`magna.entry_form_plugins`), `DecoratesDeliveryResponse` (`magna.delivery_decorators`), `RegistersLoginChecks` (`magna.auth.login_checks`, AND-ed), `RegistersCaptchaSurfaces` (`magna.captcha.surfaces`), `RegistersSiteKitSections` (`magna.site_kit.sections`). `RegistersDashboardWidgets`/`RegistersSettingsPages` are consumed by the Filament panel providers, `RegistersWebhookEvents` by the webhook provider, `RegistersCommands` by `PluginsServiceProvider` (console only; `PluginCommandRegistrar` makes commands of a just-enabled plugin callable in the same process).
 
-Safe mode / circuit breaker: `docs/plugin-isolation.md` *specifies* a failure-count circuit breaker and `MAGNA_SAFE_MODE`; no implementation of either was found in `src/`. Do not rely on them. The implemented isolation is the per-plugin auto-disable above plus the security guard.
+Safe mode / circuit breaker: there is none — no failure-count circuit breaker or `MAGNA_SAFE_MODE` implementation exists in `src/`. Do not rely on them. The implemented isolation is the per-plugin auto-disable above plus the security guard.
 
 ---
 
@@ -262,7 +263,7 @@ The site talks to "the Magna hub" for the plugin catalogue; the base URLs are ha
 
 - `MarketplaceClient`: `plugins()`, `themes()`, `plugin($package): ?PluginListing`, `details()`, `versions()`, `reviews()`, `clearCache()`, `reportInstall()`, `submitReview()`, `reportPlugin()`, `wasUnreachable()`. Best-effort: an unreachable hub yields empty/`null`, never an exception.
 - `PluginListing::isCompatibleWith($coreVersion)` = `Semver::satisfies($coreVersion, $compat)`; an unparseable constraint ⇒ false. `distribution` is `composer` (default) or `hosted_zip`.
-- Install pipeline (`PluginInstaller::install($package)` / `update($package)` → `InstallState` enum `queued|running|completed|failed`; progress cached for the UI poll; started via `PluginInstallStarter::start()` which runs the install inline if no queue worker picks it up within `WORKER_GRACE_SECONDS` = 20):
+- Install pipeline (`PluginInstaller::install($package)` / `update($package)` → `InstallState` enum `queued|running|completed|failed`; progress cached for the UI poll; started via `PluginInstallStarter::start()`, which only dispatches `InstallPluginJob`; if no worker takes it within `WORKER_GRACE_SECONDS` = 20, the admin panel's progress poll runs it inline via `isStalled()` + `installStalledInline()`):
   1. (update only) refuse path-installed plugins (`PathInstallDetector`: a `path` repository holds the package, or it sits at `dev-*`).
   2. Composer binary must be available.
   3. One install at a time (cache lock, 900 s); otherwise state `queued`.
@@ -275,9 +276,9 @@ The site talks to "the Magna hub" for the plugin catalogue; the base URLs are ha
 
 ## 9. Licensing (`src/Magna/Licensing`) — public behaviour
 
-- Paid products install through a **signed download grant** from the hub: the signature over the checksum is verified, the downloaded bytes are hashed against it, and only then extracted (`PackageExtractor` guards against zip-slip, symlinks and oversized archives; hard cap 250 MiB). The package kind is decided by which manifest is at the archive root (`theme.json` → theme in `themes/`, `magna.json` → plugin; a plugin archive without a root `magna.json` fails `The downloaded package has no magna.json at its root.`). The plugin's row is written with `requires_license = true`.
-- `LicenseGate` (boot-time, **offline**, cache-only) decides whether a licensed plugin boots; `LicenseGuard` refreshes state (24 h re-check, 14-day grace for an unreachable hub, measured against the hub's signed server time); `LicenseEnforcer::sync()` disables products whose licence ended and re-enables only those licensing itself disabled. `LicenseState`: `valid | grace | expired | locked | unlicensed`.
-- `php artisan magna:licensing:verify` (scheduled daily at 03:20): errors with `This build has no usable licence public key …` (exit 1) if the build's verification key is unusable; prints `No licensed products on this site.` when empty; else re-verifies all, reports `N of M licence(s) could not be re-verified — running on cached state.` and lists `Disabled {slug} — its licence is no longer valid.` / `Re-enabled {slug} …`. Always exit 0 otherwise.
+- Paid products are downloaded, verified and only then extracted (`PackageExtractor` rejects path traversal, symlinks and oversized archives). The package kind is decided by which manifest is at the archive root (`theme.json` → theme in `themes/`, `magna.json` → plugin; a plugin archive without a root `magna.json` fails `The downloaded package has no magna.json at its root.`). The plugin's row is written with `requires_license = true`.
+- Core decides at boot whether a licensed plugin may boot, and periodically disables products whose licence ended (re-enabling only those licensing itself disabled).
+- `php artisan magna:licensing:verify` (scheduled daily) re-checks licensed products and reports what it disabled or re-enabled. Prints `No licensed products on this site.` when there are none.
 - Free plugins have no licence entry and are never affected. Plugin authors do not call licensing code; a plugin is gated purely by how it was distributed.
 
 ## 10. Updater (`src/Magna/Updater`)
@@ -286,12 +287,12 @@ The site talks to "the Magna hub" for the plugin catalogue; the base URLs are ha
 `php artisan magna:updater:check` (also scheduled at `0 */12 * * *`) → `UpdateCheckClient::checkIn()` sends installed plugin/theme versions plus the site's PHP/extension/updater capabilities to the hub and persists the answer into `update_checks` (rows keyed by `type` = `plugin|theme|core`, `slug`). Prints `Core update available: V` or `Core is up to date.`, then `N plugin update(s) available.`; unreachable hub → `Could not reach Update Manager — no changes to update state.` (exit 0). A plugin update row is only created when the offered version is newer than the installed one.
 
 ### 10.2 Plugin updates
-Free (Composer) plugins: `PluginInstaller::update()` (§8). Licensed plugins: `LicenseInstaller::update($productSlug)` (fresh grant with the stored activation token, extract, validate manifest, swap directory only after the replacement validated). **Release rule:** `magna.json` `version` must equal the tag you publish (ignoring a leading `v`), or marketplace installs roll back.
+Free (Composer) plugins: `PluginInstaller::update()` (§8). Licensed plugins: `LicenseInstaller::update($productSlug)` (download and verify the new package, validate its manifest, swap the directory only after the replacement validated). **Release rule:** `magna.json` `version` must equal the tag you publish (ignoring a leading `v`), or marketplace installs roll back.
 
-### 10.3 Core update flow (summary of `docs/updates-architecture.md`, verified against `Magna\Updater\*`)
-- Preflight (`Preflight\UpdatePreflight`): target newer than installed; PHP floor; `min_upgrade_from`; disk space (`Only N MB is free under storage/ …`); core files writable. Archive checksum must be signed by the hub; SHA-256 verified; archive extracted with traversal/symlink/bomb guards.
+### 10.3 Core update flow (verified against `Magna\Updater\*`)
+- Preflight (`Preflight\UpdatePreflight`): target newer than installed; PHP floor; `min_upgrade_from`; disk space (`Only N MB is free under storage/ …`); core files writable. The archive is verified before extraction and extracted with traversal/symlink/size guards.
 - Three tiers decided by `ReleasePlanner` from the archive's `magna-release.json`: manifest + engine (hand-off), manifest only (in-process), none (legacy path list `CoreOwnedPaths`). `Engine\PathGuard` always decides what a release may touch; site-owned paths (`.env`, `config/*.php`, `storage`, `plugins-dev`, `themes`, `composer.*` except via the vendor step, …) are never overwritten.
-- Switch: paths staged as dot-prefixed siblings, maintenance mode on, two renames per path. The **new** code finishes via `Run\UpdateFinalizer`: boot check (failure → files rolled back) → `migrate --force` (failure → `needs_attention`) → for every enabled plugin its migrations then `upgrade($from,$to)` then the `CoreUpdated` event (a throwing plugin is reported, not fatal) → cache clear → commit and lift maintenance. Plugins whose `compat.magna` excludes the new core are named in a notice, not disabled merely for the declaration (a forced update can auto-disable via `PluginCompatibilityCheck::disable()`).
+- Switch: paths staged as dot-prefixed siblings, maintenance mode on, two renames per path. The **new** code finishes via `Run\UpdateFinalizer`: boot check (failure → files rolled back) → `migrate --force` (failure → `needs_attention`) → all enabled plugins' migrations, then all `upgrade($from,$to)` calls, then `CoreUpdated` dispatched once (a throwing plugin is reported, not fatal) → cache clear → commit and lift maintenance. Plugins whose `compat.magna` excludes the new core are named in a notice, not disabled merely for the declaration (a forced update disables them before those hooks: `PluginCompatibilityCheck::disableNamed()` in `UpdateFinalizer` on the hand-off path, `disable()` in `CoreUpdater` in-process).
 - Run states (`Run\RunState`): `created, downloaded, verified, extracted, planned, staged, down, swapped, finalize_pending, finalizing, boot_healthy, migrated, plugins_notified, caches_cleared, committed, completed, failed, rolled_back, needs_attention, rolled_back_by_boot_guard`. `CoreUpdateState`: `queued, running, switched, completed, failed`.
 
 ### 10.4 Core commands
@@ -300,11 +301,11 @@ Free (Composer) plugins: `PluginInstaller::update()` (§8). Licensed plugins: `L
 | `magna:core:status [--config]` | Prints `Running: vX`, `Recorded:` (from `installed.json`: version, `installed_via`, time, path count), `Vendor:` decision, `Pending:` run (id, from→to, state, last heartbeat) or `none`, warnings; `--config` adds config-drift report. Always exit 0. |
 | `magna:core:resume` | Finishes a switched update under the new code / rolls back one that died mid-switch. Exit 0 for `completed`, `nothing`, `busy`; **2** for `stale_code` (process still runs old code — restart workers/opcache); 1 for failures. |
 | `magna:core:rollback {run?}` | Renames the previous release back over a switched update (files only — **never the database**; restore a DB backup yourself if migrations ran). Exit 0 on `rolled_back`/`nothing`. |
-| `magna:core:repair --archive= --sha256=` | Re-applies the *running* release from a local archive with an operator-supplied checksum (no signature). Both options required (else `Both --archive and --sha256 are required.`, exit 2). Refuses a different version. |
+| `magna:core:repair --archive= --sha256=` | Re-applies the *running* release from a local archive with an operator-supplied SHA-256 checksum. Both options required (else `Both --archive and --sha256 are required.`, exit 2). Refuses a different version. |
 
 ## 11. Installer (`src/Magna/Install`)
 
-Browser installer at `/install` (routes behind `EnsureNotInstalled`, throttle 30/min; steps: requirements → site → database → account → complete). `Magna\Install\Installer::isInstalled()` (lock file `storage/app/magna-installed.json`) gates plugin booting, so a fresh unzip never queries the `plugins` table. After install every installer route 404s. A pre-install one-time token (`Installer::generateInstallToken()` / `getInstallToken()`) exists to prevent drive-by takeover; the doc's CLI parity item (`magna:install`) is a TODO — no such command is registered.
+Browser installer at `/install` (routes behind `EnsureNotInstalled`, throttle 30/min; steps: requirements → site → database → account → complete). `Magna\Install\Installer::isInstalled()` (lock file `storage/app/magna-installed.json`) gates plugin booting, so a fresh unzip never queries the `plugins` table. After install every installer route 404s except `/install/complete`, which stays available for 15 minutes. A pre-install one-time token (`Installer::generateInstallToken()` / `getInstallToken()`) exists to prevent drive-by takeover.
 
 ## 12. Admin panel path
 
@@ -361,7 +362,7 @@ CI for a plugin inside a Magna app: `php artisan magna:plugin:validate --strict 
 | Marketplace: `… is not an approved marketplace plugin.` / `not compatible with this version of Magna.` | Listing missing or its `compat` excludes core. | Publish/approve; fix `compat`. |
 | Marketplace: rolled back, `expected "x" at V, found manifest …` | `magna.json` version ≠ published tag. | Bump manifest to the tag, retag. |
 | "Update now" blocked for a plugin | Path-installed / `dev-*` (`PathInstallDetector`). | Expected for local dev; install the release to update. |
-| Marketplace install stuck on "Queued…" | No queue worker. | Self-heals inline after 20 s (`PluginInstallStarter`); or run `queue:work`. |
+| Marketplace install stuck on "Queued…" | No queue worker. | Runs inline after 20 s only while the panel page is open and polling (`installStalledInline()`); or run `queue:work`. |
 | Licensed plugin not booting, 403s | `LicenseGate::refusesBoot` (licence ended/entry gone). | `magna:licensing:verify`; check licence state. |
 | `This build has no usable licence public key` | Build shipped without a valid verification key. | Use an official release build. |
 | `magna:core:resume` exits 2 | `stale_code`: this process still runs old code. | Restart workers/PHP-FPM/Octane, retry. |
@@ -385,4 +386,4 @@ CI for a plugin inside a Magna app: `php artisan magna:plugin:validate --strict 
 10. Never edit `plugins` rows by hand to "fix" state; use the commands (the stored `manifest` JSON is what boots).
 11. Don't try to bypass licence gating, signature checks or the security guard; they are out of scope and enforced.
 12. Test with `Magna\Testing\PluginTestCase`; unit-test pure logic with SDK value objects only.
-13. Don't rely on documented-but-unimplemented items (`MAGNA_SAFE_MODE`, circuit breaker, `magna:install`).
+13. Don't rely on documented-but-unimplemented items (`MAGNA_SAFE_MODE`, circuit breaker).

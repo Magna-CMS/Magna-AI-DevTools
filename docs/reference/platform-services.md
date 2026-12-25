@@ -1,6 +1,7 @@
 # Platform Services a Plugin Uses
 
-> Written against Magna core 1.7.x. Source of truth: `src/Magna/Auth`, `src/Magna/Users`, `src/Magna/AccountCentre`, `src/Magna/Settings`, `src/Magna/Media`, `src/Magna/Audit`, `src/Magna/Privacy`, `src/Magna/Notifications`, `src/Magna/Notices`, `src/Magna/Webhooks`, `src/Magna/Backup`, `src/Magna/Errors`, `src/Magna/System`, `src/Magna/Support`, and the Plugin SDK contracts in `src/Contracts` of the SDK package (namespace `Magna\Contracts`).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
+> Source of truth: `src/Magna/Auth`, `src/Magna/Users`, `src/Magna/AccountCentre`, `src/Magna/Settings`, `src/Magna/Media`, `src/Magna/Audit`, `src/Magna/Privacy`, `src/Magna/Notifications`, `src/Magna/Notices`, `src/Magna/Webhooks`, `src/Magna/Backup`, `src/Magna/Errors`, `src/Magna/System`, `src/Magna/Support`, and the Plugin SDK contracts in `src/Contracts` of the SDK package (namespace `Magna\Contracts`).
 
 Everything below is a service core already provides. A plugin consumes it; it does not re-implement it. Contracts in `Magna\Contracts` are semver-guaranteed; classes under `Magna\*` that are not contracts are core internals unless this page says a plugin may call them.
 
@@ -153,9 +154,9 @@ Rule source: `src/Magna/Auth/Captcha/Rules/Captcha.php`. It is an implicit rule 
 - Never branch on provider internals or error codes in a plugin; the rule deliberately returns one generic failure message.
 - The toggle UI is advisory; enforcement is server-side inside the provider. Do not gate security on client state.
 
-### Defence commands (`magna:defence:*`)
+### Security-plugin commands
 
-These are **not core**: they ship in the first-party Defence plugin (`magna/defence`, `src/Console/`). Registered signatures: `magna:defence:status`, `scan`, `baseline`, `baseline-scan`, `cve-scan`, `audit-snapshot`, `digest`, `enable`, `disable`, `unban {ip?} {--all}`, `purge-events`, `reputation-refresh`, `hub-report`, `test-captcha {surface}`. A plugin does not call them; it only declares surfaces/login checks and lets the plugin act. If the plugin is not installed, none of these commands exist.
+`magna:defence:*` commands are **not core**: they exist only when the first-party security plugin is installed. A plugin never calls them; it declares captcha surfaces and login checks through the SDK contracts and lets the security plugin act.
 
 ---
 
@@ -400,7 +401,7 @@ Commands:
 ### Gotchas
 
 - Erasure is irreversible and destructive; never invoke it from plugin code on your own initiative.
-- Do not assume whether the core user row is already anonymised when `erasePersonalData()` runs (the SDK docblock and the command's own comments disagree on ordering); key off the identifier you are handed and tolerate either state.
+- `magna:privacy:erase` calls every enabled plugin's `erasePersonalData()` BEFORE it anonymises the core user row (`Magna\Privacy\Commands\PrivacyEraseCommand`), so the user's original identifiers are still readable. The SDK docblock is less specific; trust the command.
 - An enabled plugin without the contract makes erasure "incomplete" by design — implement it even if your export is `[]`.
 
 ---
@@ -444,7 +445,7 @@ Both call `Notification::sendNow` (so `ShouldQueue` on the notification is ignor
 
 ### Notices
 
-`src/Magna/Notices/` (`DashboardNotice`, the dashboard banner Livewire component) is the owner-authored dashboard banner (announcements, system-upgrade, welcome) synced from the update check-in. It is core-internal and **not a plugin API**; a plugin that wants to tell an admin something uses a bell notification, a Filament notification, or its own page.
+`src/Magna/Notices/` (`DashboardNotice` Eloquent model; banner component `Magna\Notices\Livewire\DashboardNoticesBanner`) is the owner-authored dashboard banner (announcements, system-upgrade, welcome) synced from the update check-in. It is core-internal and **not a plugin API**; a plugin that wants to tell an admin something uses a bell notification, a Filament notification, or its own page.
 
 ---
 

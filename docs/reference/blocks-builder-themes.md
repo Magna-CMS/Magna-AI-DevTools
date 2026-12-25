@@ -1,6 +1,7 @@
 # Blocks, page builder, themes and site kits — reference
 
-> Written against Magna core 1.7.x. Source of truth: `src/Magna/Blocks/`, `src/Magna/Themes/`, the Plugin SDK `src/Contracts/`, and the first-party page-builder plugin (`magna-cms/pages`, dev path `plugins-dev/magna/pages/src/`).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0, Pages plugin 0.9.4-alpha (2026-12-26).
+> Source of truth: `src/Magna/Blocks/`, `src/Magna/Themes/`, the Plugin SDK `src/Contracts/`, and the first-party page-builder plugin (`magna-cms/pages`, public repo `Magna-CMS/Magna-Pages`; installed at `vendor/magna-cms/pages/src/`).
 
 Where docs and source disagree, source wins. Items marked **(pages plugin)** live in the page-builder plugin, not core: core defines the contract, the plugin implements it. Without the plugin, theme upload, demo content and site kits are unavailable.
 
@@ -14,7 +15,7 @@ Where docs and source disagree, source wins. Items marked **(pages plugin)** liv
 
 ## 2. Block document format
 
-Class: `src/Magna/Blocks/PageTree.php`; nodes `SectionNode`, `ColumnNode`, `BlockNode`. Full prose spec: `docs/block-document-format.md` in core.
+Class: `src/Magna/Blocks/PageTree.php`; nodes `SectionNode`, `ColumnNode`, `BlockNode`.
 
 Two accepted root shapes (both round-trip):
 
@@ -53,10 +54,10 @@ Rules (enforced by `PageTreeValidator`, structural and auth-free; runs on every 
 - Section `type` is `"section"` or `"ref"`. A `ref` section (`{id, type:"ref", part:"<handle>"}`) splices a published template part at render; depth 1 only (parts do not ref parts); a missing/draft part renders nothing. A ref has no `columns`.
 - Column `span` is an integer 1–12; spans in one section sum to 12. Ratios like 1.15/0.85 cannot be stored — use a class from the theme.
 - Ids must be **unique per document** (recursive). They are *not* format-checked: ULIDs are generated when an id is missing, but hand-written ids (`"nova-sec-0011"`) are valid.
-- Nesting: `PageTreeValidator::MAX_BLOCK_DEPTH = 6` levels of `children` below a column. Only blocks whose definition has `"container": true` may have children.
+- Nesting: `PageTreeValidator::MAX_BLOCK_DEPTH = 6` levels of `children` below a column. The validator checks only the shape and depth of `children`; which blocks actually render children is decided by the block library.
 - Every `block` handle must be registered in `BlockRegistry`.
 - Keys beginning with `_` are reserved (`ReservedKeys`; today `_resolved`). They are rejected on save and shed on hydration; they exist only on the transient view payload.
-- `settings.tokenOverrides` values containing `;` or `(` are rejected.
+- `settings.tokenOverrides` must be an object of non-empty string keys and values; a key containing `;` or `:`, or a value containing `;`, is rejected.
 - **Tolerant reader:** unknown keys round-trip byte-for-byte on every node and on the root. Never fabricate absent keys. Extend `tests/Feature/Blocks/BlockDocumentRoundTripTest.php` when adding a format construct.
 - `PageTreeAuthorizer` (actor pass): handles in `RAW_HTML_BLOCK_HANDLES` (`['html']`) need permission `blocks.raw_html`. A `null` actor (system/CLI) is allowed. Per-block gates: `requiresPermission` in the definition.
 - Any data field may hold a binding instead of a literal: `{"$bind": "entry.title"}` or `{"$bind": "tag.<handle>"}` (dynamic tag). Bindings satisfy `required` and skip value validation.
@@ -142,7 +143,7 @@ public function resolve(array $data): array;         // $data = stored field dat
 
 ## 5. Plugin extension contracts (SDK `Magna\Contracts\…`)
 
-All are wired by `src/Magna/Plugins/PluginContractWirer.php` when the plugin is enabled. Each references one core type, so the plugin compiles against core. Handles are `vendor.name` style. A disabled plugin leaves a safe gap, never an error.
+All are wired by `src/Magna/Plugins/PluginContractWirer.php` when the plugin is enabled. Builder registrations (blocks, data sources, dynamic tags, display conditions) use `vendor.name` style handles; site-kit section keys are `plugin:entity` (colon required). A disabled plugin leaves a safe gap, never an error.
 
 ### `RegistersDynamicTags` → `Magna\Blocks\DynamicTags\DynamicTag`
 
@@ -160,7 +161,7 @@ public function cacheability(): string; // one of CACHE_*
 public function resolve(): string;      // presentation string; output is escaped
 ```
 
-Bound in a field as `{"$bind": "tag.<handle>"}`. A missing tag renders `''` **and** makes the page uncacheable. `resolve()` runs on the public path: return only what the current visitor may see. Built-in: `site.year` (`CACHE_STATIC`). Registry: `DynamicTagRegistry` (`register`, `get`, `all`).
+Bound in a field as `{"$bind": "tag.<handle>"}`. A missing tag renders `''` **and** makes the page uncacheable. `resolve()` runs on the public path: return only what the current visitor may see. Built-in, registered by the Pages plugin, not core: `site.year` (`CACHE_STATIC`). Registry: `DynamicTagRegistry` (`register`, `get`, `all`).
 
 ### `RegistersDataSources` → `Magna\Blocks\DataSources\DataSource`
 
@@ -172,7 +173,7 @@ public function label(): string;
 public function fetch(array $config): array;              // list<array<string,string>>; $config = Loop block data
 ```
 
-Items are flat string maps under conventional keys `title`, `url`, `description`, `date`, `image`; one Loop view renders any source, escaping everything and running `url`/`image` through `SafeUrl`. `fetch()` is public-path: anonymous-visitor-safe regardless of document config. The loop clamps to the block's limit (1–50). Optional companions in `src/Magna/Blocks/DataSources/`: `PaginatedDataSource::fetchPage(array $config, int $page, int $perPage): DataSourcePage` (`items`, `total`) and `DeclaresCacheability::cacheTags(array $config): array` / `nextChangeAt(array $config): ?DateTimeInterface`. Built-in: `pages.latest`.
+Items are flat string maps under conventional keys `title`, `url`, `description`, `date`, `image`; one Loop view renders any source, escaping everything and running `url`/`image` through `SafeUrl`. `fetch()` is public-path: anonymous-visitor-safe regardless of document config. The loop clamps to the block's limit (1–50). Optional companions in `src/Magna/Blocks/DataSources/`: `PaginatedDataSource::fetchPage(array $config, int $page, int $perPage): DataSourcePage` (`items`, `total`) and `DeclaresCacheability::cacheTags(array $config): array` / `nextChangeAt(array $config): ?DateTimeInterface`. Built-in, registered by the Pages plugin, not core: `pages.latest`.
 
 ### `RegistersDisplayConditions` → `Magna\Blocks\Conditions\DisplayCondition`
 
@@ -209,7 +210,7 @@ Other SDK capability contracts exist (`RegistersAdminResources`, `RegistersComma
 
 ## 6. Page-builder API **(pages plugin)**
 
-Routes in `plugins-dev/magna/pages/routes/web.php`, prefix `pages-builder`, middleware `auth`, same session/CSRF as the panel (no bearer token). Detail: `docs/builder-api.md`.
+Routes in `vendor/magna-cms/pages/routes/web.php`, prefix `pages-builder`, middleware `auth`, same session/CSRF as the panel (no bearer token).
 
 | Route | Purpose |
 |---|---|
@@ -229,9 +230,10 @@ Classification (`PatchClassifier`) → permission:
 |---|---|---|
 | content | under a block's `data` | `pages.content` |
 | binding | `data` write whose value is `{"$bind":…}` | `pages.design` |
-| style | under a node's `settings` | `pages.design` |
+| content | `settings.label` | `pages.content` |
+| style | under a node's `settings` (except `label`, `hidden`, `columnTemplate`) | `pages.design` |
 | condition / lock | `settings` paths containing `conditions` / `locked` | `pages.design` |
-| structure | positional writes in sections/columns/blocks/children; keys `id`, `type`, `block`, `span`, `part` | `pages.layout` |
+| structure | positional writes in sections/columns/blocks/children; keys `id`, `type`, `block`, `span`, `part`; `settings.hidden`, `settings.columnTemplate` | `pages.layout` |
 
 Unclassified paths **deny**. Replacing a whole `data` or `settings` object in one op is denied — write individual keys. Canvas markers are attributes on the existing element (`data-magna-node`, `data-magna-kind`), never wrappers, and never on the public site. A container block's view prints `$childrenHtml`.
 
@@ -296,11 +298,11 @@ Block view chain: `addon → theme::blocks.{handle} → magna::blocks.{handle} �
   "layout": { "maxWidth": { "value": "1152px" } } }
 ```
 
-Naming: `colors.X` → `--color-<kebab(X)>`; every other category → `--<kebab(key)>` (`layout.maxWidth` → `--max-width`). A bare scalar is accepted in place of `{value}`. A `dark` value is emitted for dark scheme only for tokens that declare one. Values containing `;` or `(` are dropped at render (and are audit errors). Addon tokens are additive: keys the theme declares are ignored. The compiled `:root{…}` rule reaches the layout as `$tokensCss`.
+Naming: `colors.X` → `--color-<kebab(X)>`; every other category → `--<kebab(key)>` (`layout.maxWidth` → `--max-width`). A bare scalar is accepted in place of `{value}`. A `dark` value is emitted for dark scheme only for tokens that declare one. Empty values and values containing `;`, `(`, `<` or `>` are dropped at render; the audit flags only `;` and `(`. Addon tokens are additive: keys the theme declares are ignored. The compiled `:root{…}` rule reaches the layout as `$tokensCss`.
 
 ### Layout shell variables
 
-`views/system/layout.blade.php` receives: `$title`, `$siteName`, `$tokensCss`, `$headerMenu`, `$menu` (`fn(string $handle): array`), `$homeUrl` (not always `/`), `$pageUrl` (`fn(string $slug): ?string`, published pages only), `$headerPartHtml` / `$footerPartHtml` (render them instead of built-in chrome when non-empty), `$headHtml`, `$popupsHtml`, `$mainHtml`/`$sectionsHtml`, plus render internals (`$tree`, `$registry`, `$resolver`, `$blockViewFor`). Render the body with `@include('magna-pages::partials.sections')`. Reference implementation: `themes/magna/launch`.
+`views/system/layout.blade.php` receives: `$title`, `$siteName`, `$tokensCss`, `$headerMenu`, `$menu` (`fn(string $handle): array`), `$homeUrl` (not always `/`), `$pageUrl` (`fn(string $slug): ?string`, published pages only), `$headerPartHtml` / `$footerPartHtml` (render them instead of built-in chrome when non-empty), `$headHtml`, `$headProvides`, `$seoTitle`, `$metaDescription`, `$builderMode`, `$popupsHtml`, `$mainHtml`/`$sectionsHtml`, plus render internals (`$tree`, `$registry`, `$resolver`, `$blockViewFor`). Render the body with `@include('magna-pages::partials.sections')`. Reference implementation: `themes/magna-cms/launch`.
 
 ### Assets — `ThemeAssets` / `ThemeAssetController`
 
@@ -342,18 +344,18 @@ Entry keys look like `page:pricing@` or `menu:primary`. `ThemeContent` (`import`
 
 ## 8. Theme addons
 
-Manifest: `"type": "magna-theme-addon"`, `extends`, `pairsWith`, optional `priority`. Applies automatically alongside its host (no activation; cannot be activated as the theme). Scaffold: `php artisan magna:theme-addon:make <vendor/name> --extends=<host or *> --pairs-with=<plugin> [--pairs-with=…]` **(pages plugin)** — requires at least one `--pairs-with`; `--extends` defaults to `*`; writes `theme.json` (version `0.1.0`, `compat.magna ^1.0`), empty `views/blocks/`, and `tokens.json` (`{"colors":{}}`); fails if the directory exists. Reference: `themes/magna/studio-pages-kit` (extends `magna/theme-studio`, pairs with `magna-cms/pages`). `pairsWith` values are compared with the plugin's manifest `name`.
+Manifest: `"type": "magna-theme-addon"`, `extends`, `pairsWith`, optional `priority`. Applies automatically alongside its host (no activation; cannot be activated as the theme). Scaffold: `php artisan magna:theme-addon:make <vendor/name> --extends=<host or *> --pairs-with=<plugin> [--pairs-with=…]` **(pages plugin)** — requires at least one `--pairs-with`; `--extends` defaults to `*` (only the first `--extends` is used); writes `theme.json` (version `0.1.0`, `compat.magna ^1.0`), empty `views/blocks/`, and `tokens.json` (`{"colors":{}}`); fails if the directory exists. Reference: `themes/magna-cms/studio-pages-kit` (extends `magna-cms/theme-studio`, pairs with `magna-cms/pages`). `pairsWith` values are compared with the plugin's manifest `name`.
 
 ## 9. Site kits **(pages plugin)**
 
-Class `Magna\Pages\SiteKit\SiteKit` (`plugins-dev/magna/pages/src/SiteKit/SiteKit.php`), `VERSION = 1`. `assertKit()` rejects anything whose `format !== "magna-site-kit"` or `version !== 1`.
+Class `Magna\Pages\SiteKit\SiteKit` (`vendor/magna-cms/pages/src/SiteKit/SiteKit.php`), `VERSION = 1`. `assertKit()` rejects anything whose `format !== "magna-site-kit"` or `version !== 1`.
 
 ```jsonc
 {
   "format": "magna-site-kit", "version": 1,
   "pages":     [ { "status": "published", "title": "Home", "slug": "home", "path": "home", "locale": "",
                    "meta_title": "…", "meta_description": "…", "blocks_data": { /* block document */ },
-                   "page_settings": {}, "template": "…", "parent": "case-studies" } ],
+                   "page_settings": {}, "template": "…" } ],
   "templates": [ /* same row shape, entry type pages_template: template parts */ ],
   "menus":     [ { "handle": "primary", "name": "Primary", "tree": [ /* menu items, page refs by slug */ ] } ],
   "patterns":  [ { "name": "…", "kind": "…", "document": { } } ],
@@ -363,7 +365,7 @@ Class `Magna\Pages\SiteKit\SiteKit` (`plugins-dev/magna/pages/src/SiteKit/SiteKi
 }
 ```
 
-- Entry row keys exported: `status` plus `title slug path locale translation_group template kind meta_title meta_description blocks_data page_settings` (nulls omitted). `parent` (optional): parent page slug, or full path where slugs repeat; key absent = leave the parent alone. Rows apply parents-first, order in the file is free.
+- Entry row keys exported: `status` plus `title slug path locale translation_group template kind meta_title meta_description blocks_data page_settings` (nulls omitted). Page rows have no `parent` key (Pages 0.9.4-alpha).
 - Everything cross-references by **slug/handle**. Media is referenced by id and is **not bundled** — promote media separately.
 - Plugin sections: top-level keys containing `:`, claimed via `RegistersSiteKitSections`. A key no enabled plugin claims is skipped and reported (`unknownKeys()`), never fatal.
 
@@ -372,8 +374,8 @@ Commands (all pages plugin):
 | Command | Effect |
 |---|---|
 | `php artisan magna:site:export <path>` | Writes the current site as a kit (`SiteKit::build()`), pretty JSON. |
-| `php artisan magna:site:diff <path>` | Reports what applying would change (per kind: added / changed / local-only) without writing; also reports unknown sections. |
-| `php artisan magna:site:sync <path>` | **Upsert** in one transaction (whole kit or nothing), flushes the page cache, prints counts per kind and per plugin section, warns on skipped unknown sections. Never deletes rows absent from the kit. **It overwrites** pages that exist under the same slug+locale and writes `maintenance_mode`, so diff first on a site whose pages were edited. |
+| `php artisan magna:site:diff <path>` | Reports what applying would change for pages, templates, menus and plugin sections (added / changed / local-only) without writing; also reports unknown sections. Patterns and settings (incl. `maintenance_mode`) are not reported. |
+| `php artisan magna:site:sync <path>` | **Upsert** in one transaction (whole kit or nothing), flushes the page cache, prints counts per kind and per plugin section, warns on skipped unknown sections. Never deletes pages or other rows absent from the kit, **but** a menu named in the kit has all its items deleted and replaced. **It overwrites** pages that exist under the same slug+locale and writes `maintenance_mode`, so diff first on a site whose pages were edited. |
 
 Kit apply variants inside `SiteKit`: `apply()` (sync, upsert) vs `applyMissing()` (demo import: add-only). Theme install/update use the latter and the three-way updater, not `sync`.
 
@@ -381,13 +383,12 @@ Kit apply variants inside `SiteKit`: `apply()` (sync, upsert) vs `applyMissing()
 
 - `"type": "addon"` in theme.json is ignored (full theme). Use `"magna-theme-addon"`.
 - `ThemeAssets` has a closed extension whitelist; an asset with another extension 404s with no hint.
-- `magna_theme_asset()` resolves against the *active* theme only; call it from views of the active theme/addon.
+- `magna_theme_asset()` resolves against the *active* (host) theme, even from an addon view. For addon files use `route('magna.theme-assets', ['vendor' => '<addon-vendor>', 'theme' => '<addon-package>', 'path' => 'assets/…'])`.
 - Updating a theme that is not active changes files only; its content is carried only when the active theme is the one updated.
 - A required block field with no default and no seedable type makes the block uninsertable.
 - Inflated CSS selector specificity (qualifying `.split.wide-left > …`) silently defeats your media queries; name the thing (a container `cssClass`) and keep selectors short.
 - Column `span` is integer twelfths; encode other ratios in theme CSS.
 - Never edit `tokens.json` values to contain `(` (e.g. `calc()`, `var()`, `rgb()`): they are rejected. Use hex values.
-- `docs/theme-development-guide.md` §8 still lists `magna:theme:check` as "planned"; it is implemented.
 
 ## Rules for agents
 
@@ -408,4 +409,4 @@ Don't:
 - Don't store keys starting with `_` in documents, or invent ids by id-format assumption (uniqueness is the only rule).
 - Don't replace a whole `data`/`settings` object in one patch op; write individual keys.
 - Don't use `Compress-Archive` for theme zips (backslash entries are refused); use forward slashes.
-- Don't change a public contract signature in `src/Magna/Contracts/` or the SDK without checking plugin callers.
+- Don't change a public contract signature in the SDK (`vendor/magna-cms/plugin-sdk/src/Contracts/`) or a core domain `Contracts/` directory (e.g. `src/Magna/Blocks/Contracts/`) without checking plugin callers.

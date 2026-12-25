@@ -1,6 +1,7 @@
 # API credentials — connecting apps to Magna
 
-> Written against Magna core 1.7.x. Source of truth: `src/Magna/Auth/ApiKey.php`,
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
+> Source of truth: `src/Magna/Auth/ApiKey.php`,
 > `src/Magna/Auth/ApiKeyService.php`, `src/Magna/Auth/Http/Middleware/`,
 > `src/Magna/Auth/Http/Controllers/ApiTokenController.php`,
 > `src/Magna/Admin/Resources/ApiKeyResource.php`.
@@ -41,8 +42,10 @@ $credentials = app(\Magna\Auth\ApiKeyService::class)->generate([
 // $credentials = ['key' => 'mag_del_…', 'secret' => '…', 'record' => ApiKey]
 ```
 
-  Creation and revocation are audit-logged (`api_keys.created`,
-  `api_keys.revoked`) with only a 12-char key prefix — never the secret.
+  `generate()` and `revoke()` are audit-logged (`api_keys.created`,
+  `api_keys.revoked`) with only a 12-char key prefix — never the secret. The
+  panel's Disable/Enable toggle and Delete action bypass `revoke()` and are
+  **not** audit-logged.
 - Revocation: `ApiKeyService::revoke(ApiKey $record, User $actor)` sets
   `is_active = false` (soft-disable; the row stays for the audit trail).
 
@@ -94,7 +97,8 @@ rules.
 
 ## Choosing and storing credentials (rules for agents)
 
-- Public clients (browser frontends, mobile apps): **delivery scope only**.
+- Public clients (browser frontends, mobile apps): **delivery scope only**
+  (cross-origin browsers: bearer token, not a key pair).
   Anything embedded in a client can be extracted; treat a delivery secret
   shipped in an app as public and protect write paths elsewhere.
 - Management scope only on servers you control, stored in that server's
