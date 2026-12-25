@@ -50,12 +50,18 @@
 - **Fix:** disable the dependent first. This is intended; do not work around
   `DependencyResolver`.
 
-### Migration passes locally (SQLite) but fails in production with MySQL/MariaDB error 1071 or identifier-too-long
-- **Cause:** auto-generated index names on long table/column names exceed the
-  64-character limit, or an indexed string column is too wide for the
-  key-length limit.
+### Migration passes locally (SQLite) but fails in production on MySQL/MariaDB (error 1071, identifier too long) or PostgreSQL
+- **Cause:** Magna runs in production on BOTH MySQL and PostgreSQL, and SQLite
+  hides what they reject: index names over the identifier limit (64 chars
+  MySQL, 63 PostgreSQL — Postgres silently truncates, so two long names can
+  collide), indexed string columns too wide for MySQL's key-length limit,
+  `NOT NULL` `timestamp()` columns without a default (MySQL error 1067), and
+  type strictness PostgreSQL enforces (comparing text to integer, boolean
+  vs 0/1, case-sensitive `LIKE`).
 - **Fix:** name indexes explicitly and short; limit indexed `string` lengths
-  (e.g. `string('handle', 191)`). Always test migrations against MySQL before
+  (e.g. `string('handle', 191)`); use `dateTime()` or a nullable/default
+  timestamp; use query-builder methods instead of raw driver SQL. Test
+  migrations and key queries against both MySQL and PostgreSQL before
   release — the test suite runs SQLite only.
 
 ### Renamed plugin: tests silently stop running, data looks lost

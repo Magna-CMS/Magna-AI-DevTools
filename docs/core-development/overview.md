@@ -4,7 +4,7 @@
 
 This section is for contributors (and their AI coding agents) changing **Magna core** — the repository at `github.com/Magna-CMS/Magna`. If you are building a plugin or theme, you do not need any of this; use the plugin and theme guides instead.
 
-Stack: Laravel 13, PHP 8.3+ (CI runs 8.3 and 8.4), Filament 5 admin panel, Pest 4, PHPStan level 9 (Larastan), Pint. SQLite for development and tests, MySQL as the production target.
+Stack: Laravel 13, PHP 8.3+ (CI runs 8.3 and 8.4), Filament 5 admin panel, Pest 4, PHPStan level 9 (Larastan), Pint. SQLite for development and tests; MySQL and PostgreSQL in production — every migration must run on both.
 
 ## Repository layout
 

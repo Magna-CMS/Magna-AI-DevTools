@@ -25,7 +25,7 @@ Never hand-build the layout. Then edit `magna.json` per `plugin-development/mani
 ## 3. Implement
 
 Follow, in order of need:
-- Data: migrations in `database/migrations/`, prefixed tables, explicit short index names (MySQL 64-char limit). Content-like data → consider a content type (`magna:type:make`) instead of a bespoke table.
+- Data: migrations in `database/migrations/`, prefixed tables, explicit short index names (must run on both MySQL and PostgreSQL — 64/63-char identifier limits). Content-like data → consider a content type (`magna:type:make`) instead of a bespoke table.
 - Domain: services hold logic; models stay thin; one responsibility per method; no class over 600 lines.
 - Admin: `plugin-development/admin-panels.md` — Filament 5 resources returned from `adminResources()`, navigation via `NavGroup`/`NavItem` gated by `->can('perm')`.
 - Settings: typed Settings class + `RegistersSettingsPages`; secrets with `#[Secret]`.

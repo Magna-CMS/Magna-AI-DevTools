@@ -37,9 +37,11 @@ On each request, `PluginManager` boots enabled plugins in dependency order
 
 Live in `database/migrations/` and run on enable. They must be reversible
 (`down()` implemented) and must only touch the plugin's own prefixed tables.
-Index names: keep under MySQL/MariaDB's 64-char identifier limit — long
-auto-generated index names on long table names fail on MariaDB (error 1071)
-while passing on SQLite in development. Name indexes explicitly.
+Magna runs on MySQL and PostgreSQL in production; migrations must work on
+both. Index names: keep under the identifier limits (64 chars MySQL/MariaDB,
+63 PostgreSQL) — long auto-generated index names fail on MariaDB (error 1071)
+and are silently truncated (possibly colliding) on PostgreSQL, while passing
+on SQLite in development. Name indexes explicitly.
 
 ## Permissions
 
