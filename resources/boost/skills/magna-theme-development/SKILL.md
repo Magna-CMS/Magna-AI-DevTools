@@ -10,17 +10,17 @@ Knowledge pack: `vendor/magna-cms/devtools/docs/` (paths below are relative to i
 ## 1. Orient
 
 1. Read `theme-development/structure.md`, then `reference/blocks-builder-themes.md`.
-2. Inspect an existing first-party theme under `themes/magna/` as the working reference for layout and token conventions.
+2. If the project has a first-party theme installed under `themes/magna-cms/`, inspect it as the working reference for layout and token conventions.
 3. Check which plugins the theme depends on (e.g. the page builder) and their enabled versions: `php artisan magna:plugin:list`.
 
 ## 2. Create
 
 - New base theme: copy the structure of a first-party theme; set `theme.json` `name` EXACTLY to the package identity (`vendor/package`), honest `compat.magna`.
-- Addon on an existing theme: `php artisan magna:theme-addon:make` — then `extends`, `pairsWith`, `priority` per `theme-development/addons-and-kits.md`.
+- Addon on an existing theme: `php artisan magna:theme-addon:make` (Pages plugin) — then `extends`, `pairsWith`, `priority` per `theme-development/addons-and-kits.md`.
 
 ## 3. Build rules
 
-- Views are presentation only: no `app()`, no model queries, no business logic (enforced by `magna:theme:check`). Data comes from page/component classes, blocks and data sources.
+- Views are presentation only: no `app()`, no model queries, no business logic (enforced by the Pages plugin's `magna:theme:check`). Data comes from page/component classes, blocks and data sources.
 - Page content belongs to the page builder; the theme supplies layouts, header/footer, tokens and block styling.
 - Assets through the theme asset route/helpers, never hardcoded `/themes/...` URLs. CSS in asset files, not inline blocks.
 - Starter content ships as a site kit or `blockSeeds`, never hardcoded in views.
@@ -30,6 +30,7 @@ Knowledge pack: `vendor/magna-cms/devtools/docs/` (paths below are relative to i
 ## 4. Verify
 
 ```bash
+# magna:theme:check comes from the Pages plugin (magna-cms/pages)
 php artisan magna:theme:check
 ```
 

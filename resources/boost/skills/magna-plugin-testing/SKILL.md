@@ -9,7 +9,7 @@ Knowledge pack: `vendor/magna-cms/devtools/docs/` — see `reference/plugin-runt
 
 ## Ground rules
 
-- Pest. Most tests are feature tests. Create with `php artisan make:test --pest <Name>` inside the plugin's `tests/`.
+- Pest. Most tests are feature tests. Create test files by hand inside the plugin's `tests/` (`php artisan make:test` writes to the app's `tests/`, not the plugin's).
 - The suite runs on SQLite in-memory — always. Never point tests at a real database. Production runs on both MySQL and PostgreSQL: anything driver-specific (index name length, JSON column behavior, collation, PostgreSQL type strictness and case-sensitive `LIKE`) is invisible to the suite — test migrations and key queries against both before release.
 - Use factories for models; check existing factory states before building data by hand.
 - Test the changed behavior and its important failure modes; no padding tests.
