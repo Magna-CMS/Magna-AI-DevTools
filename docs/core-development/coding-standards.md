@@ -118,7 +118,7 @@ Where the framework leaves a seam, take it: Livewire injects action-method param
 - Views **render; they do not fetch.** A Blade file must not call `app()` or `Model::query()`; fetch in the page/component class and reach it as `$this->method()`.
 - No view exceeds **300 lines**; split into named partials.
 - `{!! !!}` raw output is an allowlist of named files, each with a comment saying why it is safe (sanitised richtext, registry SVG, renderer-composed child HTML). A new raw echo anywhere else fails — escape it, or argue the case in review and add the file with the reason.
-- Core's own views live under a module's `resources/views` (for the panel, `src/Magna/Admin/Resources/views`), never in the app's `resources/` — a core update replaces core-owned paths only. Reference them by namespaced view name.
+- Core's own views live under a module's `resources/views` (for the panel, `src/Magna/Admin/Resources/views`), never in the app's `resources/` — a core update replaces core-owned paths only. Reference them by namespaced view name.<!-- doc-lint-ignore: resources/views -->
 
 ## Migrations
 

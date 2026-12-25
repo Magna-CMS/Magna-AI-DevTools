@@ -1,6 +1,6 @@
 # CLI Reference — every `magna:*` and first-party plugin command
 
-> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26); plugin commands against Pages 0.9.4-alpha, Blog 1.7.3, Docs 1.3.4, SEO 1.3.1. Source of truth: `src/Magna/*/Console/`, plugin `src/Console/` or `src/Commands/` directories, and each class's `$signature`.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26); plugin commands against Pages 0.9.4-alpha, Blog 1.7.3, Docs 1.3.4, SEO 1.3.1. Source of truth: `src/Magna/*/Console/`, plugin `src/Console/` or `src/Commands/` directories, and each class's `$signature`.<!-- doc-lint-ignore: src/Commands/, src/Console/ -->
 
 Run everything with `php artisan <command>`. Arguments in `[brackets]` are optional, `name*` is an array, an option ending in `=` takes a value. Run `php artisan <command> --help` for the authoritative option text on your checkout. Laravel's own commands (`migrate`, `queue:work`, `schedule:run`, `storage:link`, `optimize:clear`) are not repeated here.
 

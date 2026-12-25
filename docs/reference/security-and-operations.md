@@ -198,7 +198,7 @@ Source: `src/Magna/Install` (`routes.php`, `Http/InstallController.php`, `Instal
 - Lock file: `config('magna.install.lock_path')`, default `storage/app/magna-installed.json` (JSON with `version` and `installed_at`). `Installer::isInstalled()` is true when the file exists. Env `MAGNA_INSTALLED` (`magna.installed_override`) exists for tests; do not set it in production.
 - An install record (`InstalledFootprint`) of delivered core paths is written best-effort; it feeds the updater.
 - After install every `/install*` route except `/install/complete` returns 404, and `complete` 404s after 15 minutes.
-- There is **no artisan install command** (`magna:install` is not registered) and no non-interactive env-file install. Automation must pre-write `.env`, run `php artisan migrate --force` and seed `Database\Seeders\RoleSeeder`, create the super-admin user, and write the lock file itself, or drive the wizard over HTTP.
+- There is **no artisan install command** (`magna:install` is not registered) and no non-interactive env-file install. Automation must pre-write `.env`, run `php artisan migrate --force` and seed `Database\Seeders\RoleSeeder`, create the super-admin user, and write the lock file itself, or drive the wizard over HTTP.<!-- doc-lint-ignore: magna:install -->
 
 ### 5.4 What a plugin author must know
 
@@ -315,7 +315,7 @@ Core verifies a release before applying it; do not disable or work around that c
 - Add a `throttle:` middleware to every route you add that mutates auth state or accepts a credential or code, as core does (section 3.1).
 - Protect API routes with `magna.api:<scope>` (or `magna.api.key:<scope>`); management mutations require scope `management`; delivery routes use CORS config, management routes use `DenyManagementCrossOriginMiddleware`.
 - Behind a proxy, set `TRUSTED_PROXIES` to an explicit list (avoid `*`) and list extra hostnames in `MAGNA_TRUSTED_HOSTS`; otherwise throttling and audit see the wrong IP.
-- Do not write code that depends on the installer: nothing runs pre-install, DB-less boot must not fail, and there is no `magna:install` command. Never create `/install*` routes or set `MAGNA_INSTALLED` in production.
+- Do not write code that depends on the installer: nothing runs pre-install, DB-less boot must not fail, and there is no `magna:install` command. Never create `/install*` routes or set `MAGNA_INSTALLED` in production.<!-- doc-lint-ignore: magna:install -->
 - Do not trigger or script backup restores from plugin code; grant `backup.restore` only to super-admins who need it; treat backup archives as sensitive and keep them on a private destination.
 - Keep plugin state in the database or configured disks so backups cover it; do not rely on file restore for anything outside `storage/app`.
 - During a core update expect maintenance mode; listen to `CoreUpdated` for post-update work and never call `down`/`up` yourself.

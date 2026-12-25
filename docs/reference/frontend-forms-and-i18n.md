@@ -120,7 +120,7 @@ Use `Magna\Frontend\LocaleUrls` (`split`, `effective`, `urlFor`, `fallback`, `av
 ```php
 $this->app->make('translator')->addNamespace('acme', $this->basePath.'/lang');
 ```
-Then `__('acme::file.key', $replace, $locale)`. `blog` registers namespace `blog` from `lang/` (files `builder`, `enums`, `resources`, `settings`, `frontend`; extra `frontend.php` for `hi`, `kn`, `ml`, `ta`); `docs` registers `docs` from `resources/lang/` (nine locales). Keys are dotted file-relative (`blog::enums.post_status.draft`), enum labels resolve via `__()` in the enum.
+Then `__('acme::file.key', $replace, $locale)`. `blog` registers namespace `blog` from `lang/` (files `builder`, `enums`, `resources`, `settings`, `frontend`; extra `frontend.php` for `hi`, `kn`, `ml`, `ta`); the `docs` plugin registers `docs` from `resources/lang/` (nine locales). Keys are dotted file-relative (`blog::enums.post_status.draft`), enum labels resolve via `__()` in the enum.
 - Public-page strings that must follow the URL locale pass the locale explicitly (blog: `__('blog::frontend.breadcrumbs.home', [], $locale)`), because bare paths do not set the app locale.
 - **Themes** have no translation-file convention; theme text is authored in block/page content per locale or hard-coded in views.
 - JSON translation files (`lang/<locale>.json`) are standard Laravel and would work for the application lang path; none are shipped and this is not verified for plugins.

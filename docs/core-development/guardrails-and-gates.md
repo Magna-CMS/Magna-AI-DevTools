@@ -38,8 +38,8 @@ vendor/bin/pest tests/Feature/Architecture
 | No hand-rolled 404 | No `not found` JSON built by hand in a management controller |
 | Raw environment | `getenv(` only in `Runtime.php` and `ProcessComposerRunner.php` |
 | **Line width** | **No PHP source line over 400 characters** (one shrink-only allowlist entry remains) |
-| Core view paths | Core views live under a path a core update replaces; none sit in the app's `resources/views`, and none are referenced by the old unnamespaced name |
-| **Blade ceiling** | **No Blade view over 300 lines** (shrink-only allowlist keyed by relative path); also applied to `resources/views` |
+| Core view paths | Core views live under a path a core update replaces; none sit in the app's `resources/views`, and none are referenced by the old unnamespaced name |<!-- doc-lint-ignore: resources/views -->
+| **Blade ceiling** | **No Blade view over 300 lines** (shrink-only allowlist keyed by relative path); also applied to `resources/views` |<!-- doc-lint-ignore: resources/views -->
 | Views don't fetch | No `app(` or `::query(` in a Blade view; the two allowlisted block views have no backing class |
 
 Other architecture-folder tests:

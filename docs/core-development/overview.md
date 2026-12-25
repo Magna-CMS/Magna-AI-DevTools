@@ -60,7 +60,7 @@ Code is organised by **domain module**, not technical layer. Each module owns it
 | `Users` | `Magna\Users\User` and user management |
 | `Webhooks` | Webhook dispatch, delivery, jobs |
 
-Models live **inside their module** (`Magna\Users\User`, `Magna\Content\Models\Entry`), never in `app/Models`. Primary keys are ULIDs (`HasUlids`, `foreignUlid()->constrained()` with an explicit `onDelete`). Content history is kept in `Revision`, not soft deletes.
+Models live **inside their module** (`Magna\Users\User`, `Magna\Content\Entry`), never in `app/Models`.<!-- doc-lint-ignore: app/Models --> Primary keys are ULIDs (`HasUlids`, `foreignUlid()->constrained()` with an explicit `onDelete`). Content history is kept in `Revision`, not soft deletes.
 
 ### Plugin contracts live in the SDK
 

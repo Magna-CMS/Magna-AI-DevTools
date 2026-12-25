@@ -514,7 +514,7 @@ Key files: `src/Magna/Backup/BackupService.php`, `RunBackupJob` (`Jobs/RunBackup
 
 ### Errors
 
-`src/Magna/Errors/ErrorPagesServiceProvider.php` replaces the framework's stock HTTP error pages with Magna's. It appends its views directory to `view.paths` (appended, so a site's own `resources/views/errors` keeps the last word) and registers a `magna-errors` view namespace for the shared page shell and the database-unavailable page. `DatabaseUnavailableResponse` renders that page directly when the database is down. Plugins do not extend this; throw normal HTTP exceptions (`abort(404)`) and let core render them. API controllers throw `NotFoundHttpException`, which the API handler renders as `{"message": "..."}`.
+`src/Magna/Errors/ErrorPagesServiceProvider.php` replaces the framework's stock HTTP error pages with Magna's. It appends its views directory to `view.paths` (appended, so a site's own `resources/views/errors` keeps the last word) and registers a `magna-errors` view namespace for the shared page shell and the database-unavailable page. `DatabaseUnavailableResponse` renders that page directly when the database is down. Plugins do not extend this; throw normal HTTP exceptions (`abort(404)`) and let core render them. API controllers throw `NotFoundHttpException`, which the API handler renders as `{"message": "..."}`.<!-- doc-lint-ignore: resources/views/errors -->
 
 ### System
 

@@ -35,7 +35,7 @@ Semantic versioning:
 
 ### The SDK relationship
 
-The contracts live in a **separate package**, `magna-cms/plugin-sdk` (namespace `Magna\Contracts`, plus `Magna\Plugins`, `Magna\Nav`, `Magna\Captcha`). Core requires it from Packagist (`^1.7` at the time of writing) and plugins require it too.
+The contracts live in a **separate package**, `magna-cms/plugin-sdk` (namespace `Magna\Contracts`, plus `Magna\Plugins`, `Magna\Admin\Nav`, `Magna\Captcha`). Core requires it from Packagist (`^1.7` at the time of writing) and plugins require it too.
 
 - A contract is **semver-guaranteed from the SDK release that introduced it**. Adding a method to an existing interface breaks every implementer, so extend with a **new optional companion interface** instead (the SDK did this for `RemovesSiteKitRows`, a companion to `SiteKitSection`, "so every existing section stays loadable").
 - A contract must exist in a **tagged SDK release**, not only in a local copy. A contract that existed only in an unversioned source copy was lost on a fresh checkout and every plugin class implementing it became unloadable.
