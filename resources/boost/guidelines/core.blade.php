@@ -2,7 +2,7 @@
 
 This project builds on Magna CMS (Laravel 13, Filament 5) — a CMS with a plugin SDK (`magna-cms/plugin-sdk`) and a theme system. Follow Magna's conventions, not generic Laravel or WordPress patterns.
 
-The full Magna knowledge pack is in `vendor/magna-cms/devtools/docs/`. Read the relevant file BEFORE writing code:
+The full Magna knowledge pack is in `vendor/magna-cms/devtools/docs/` (package `magna-cms/devtools`; this guideline also ships with `magna-cms/plugin-sdk`, so if that directory is missing, ask the user to run `composer require --dev magna-cms/devtools`). Read the relevant file BEFORE writing code:
 
 - Architecture: `docs/architecture/overview.md`, `docs/architecture/extension-points.md`
 - Plugins: `docs/plugin-development/` (structure, manifest, lifecycle, routes-and-api, admin-panels, quality, packaging)
