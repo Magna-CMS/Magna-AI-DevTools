@@ -13,7 +13,8 @@
         { "name": "Magna Team" }
     ],
     "require": {
-        "php": "^8.3"
+        "php": "^8.3",
+        "illuminate/support": "^13.0"
     },
     "suggest": {
         "laravel/boost": "Installs the Magna guidelines and skills into your AI coding agent via php artisan boost:install.",
@@ -22,6 +23,13 @@
     "autoload": {
         "psr-4": {
             "Magna\\DevTools\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Magna\\DevTools\\DevToolsServiceProvider"
+            ]
         }
     },
     "minimum-stability": "stable",

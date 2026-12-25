@@ -52,6 +52,18 @@ is plain Markdown.
 The documentation is version-stamped; each file states the core and SDK
 versions it was written against.
 
+## Publishing the docs into your project
+
+The package's service provider is auto-discovered. To copy the docs into your
+project (for agents that cannot read `vendor/`):
+
+```bash
+php artisan vendor:publish --tag=magna-devtools-docs
+```
+
+This writes them to `docs/magna-devtools/`. Re-run it after upgrading the
+package to refresh them.
+
 ## Roadmap
 
 - **Phase 1 (this release):** AI documentation, Boost guidelines, agent skills.
