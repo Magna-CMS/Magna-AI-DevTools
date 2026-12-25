@@ -17,6 +17,15 @@ them for enabled plugins:
 Use named routes and the `route()` helper for links — never hardcode paths
 (the admin panel path itself is runtime-configurable).
 
+For a management-scope route use `magna.api:management`. In tests,
+`createToken()` alone yields a delivery-scope token (the `scope` column
+defaults to `delivery`) and gets a 403; set it explicitly:
+
+```php
+$token = $user->createToken('test', ['management'], now()->addDay());
+$token->accessToken->forceFill(['scope' => 'management'])->save();
+```
+
 ## Controller discipline (enforced by core's architecture tests for
 first-party code — follow it in third-party plugins too)
 

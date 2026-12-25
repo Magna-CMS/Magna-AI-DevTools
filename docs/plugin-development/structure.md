@@ -27,6 +27,9 @@ plugins-dev/acme/blog/
 ```
 
 No `resources/views/` is scaffolded — add it yourself if the plugin has views.
+Neither are `database/factories/` or the quality kit (`pint.json`,
+`phpstan.neon.dist`, `.githooks/`; see `quality.md`). The scaffold also adds a
+`path` repository to the app's root `composer.json`.
 
 ## Rules
 

@@ -24,6 +24,26 @@ Knowledge pack: `vendor/magna-cms/devtools/docs/` — see `reference/plugin-runt
 6. **Contracts**: each capability method returns the expected class list/structure (e.g. `adminResources()`), and site-kit sections round-trip export → apply.
 7. **Personal data**: if `HandlesPersonalData` is implemented, export includes and erase removes the user's data.
 
+## API tokens in tests
+
+`createToken()` sets Sanctum abilities only. Magna reads the token's own `scope` column, which defaults to `delivery`, so a `magna.api:management` route answers 403 `A management-scope token is required for this endpoint.` Set both, as core's own tests do:
+
+```php
+$role = Magna\Auth\Role::factory()->create();
+$role->grant('enquiries.enquiries.manage');
+$user = Magna\Users\User::factory()->create();
+$user->assignRole($role);
+
+$token = $user->createToken('test', ['management'], now()->addDay());
+$token->accessToken->forceFill(['scope' => 'management'])->save();
+
+$this->withToken($token->plainTextToken)->getJson('/api/v1/enquiries/enquiries')->assertOk();
+```
+
+## Plugin factories
+
+The scaffolded `composer.json` maps only `src/`. For `database/factories/`, add a second entry under `autoload.psr-4` (not `autoload-dev`; core's plugin autoloader reads only `autoload`), e.g. `"Acme\\Enquiries\\Database\\Factories\\": "database/factories/"`, run `composer dump-autoload`, and point the model at its factory (`#[UseFactory(...)]` or `newFactory()`).
+
 ## Running
 
 ```bash

@@ -103,6 +103,15 @@
 
 ## Quality gates
 
+### Scaffolded `tests/ManifestTest.php` fails after raising `compat.magna`
+- **Symptom:** `test_manifest_is_valid` fails on the last assertion once the
+  manifest says e.g. `"magna": "^1.7"`.
+- **Cause:** the scaffold (core 1.7.6) hardcodes
+  `isCompatibleWith('1.0.0')`, which only suits the default `^1.0`.
+- **Fix:** assert against the core version you run on. Inside a Magna app use
+  `\Magna\MagnaServiceProvider::VERSION`; if the test must also run without
+  core, use a literal version inside your constraint (e.g. `'1.7.6'`).
+
 ### PHPStan reports impossible errors (e.g. "return statement is missing" on a one-line return) only in a second checkout
 - **Cause:** the second checkout's `.env` points `DB_DATABASE` at another
   checkout's SQLite file; the app boots and autoloads plugin classes from the
