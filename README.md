@@ -1,5 +1,7 @@
 # Magna AI DevTools
 
+**[Website](https://magna.jrstudios.dev) · [Documentation](https://magna.jrstudios.dev/docs)**
+
 Make your AI coding agent Magna-aware.
 
 Magna AI DevTools teaches AI coding agents — Claude Code, Cursor, Codex, GitHub
