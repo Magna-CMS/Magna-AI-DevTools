@@ -1,6 +1,6 @@
 # Quality gates for plugins
 
-> Written against Magna core 1.7.x toolchain.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 Magna ships a per-plugin quality toolchain. AI agents must run it and report
 honestly — never claim green without running.

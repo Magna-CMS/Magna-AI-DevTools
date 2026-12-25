@@ -1,11 +1,19 @@
 # Routes, controllers and APIs in plugins
 
-> Written against Magna core 1.7.x.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 ## Route registration
 
-Plugins declare routes in their `routes/` files; core's plugin route
-registrar loads them for enabled plugins and wires route-level permissions.
+Plugins declare routes in their `routes/` files; `PluginRouteRegistrar` loads
+them for enabled plugins:
+
+- `routes/api.php` → `/api/v1/{package-slug}/` with only the `api` middleware
+  (add `magna.api` / auth yourself).
+- `routes/web.php` → application root (no prefix) with `web`.
+- Reserved slugs get no routes.
+- Manifest `permissions` are only registered — routes add their own auth
+  middleware and `Gate::authorize()`.
+
 Use named routes and the `route()` helper for links — never hardcode paths
 (the admin panel path itself is runtime-configurable).
 

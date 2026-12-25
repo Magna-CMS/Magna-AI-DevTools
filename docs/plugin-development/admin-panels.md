@@ -1,12 +1,20 @@
 # Admin interfaces — Filament 5 in plugins
 
-> Written against Magna core 1.7.x (Filament 5).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 Magna's admin panel is Filament 5. Plugins contribute to it through
 capability contracts on the entry class — never by registering panels or
 providers of their own:
 
 ```php
+use Magna\Admin\Nav\NavGroup;
+use Magna\Admin\Nav\NavItem;
+use Magna\Contracts\RegistersAdminNavigation;
+use Magna\Contracts\RegistersAdminResources;
+use Magna\Contracts\RegistersDashboardWidgets;
+use Magna\Contracts\RegistersSettingsPages;
+use Magna\Plugins\Plugin;
+
 class BlogPlugin extends Plugin implements
     RegistersAdminResources,
     RegistersAdminNavigation,
@@ -21,7 +29,7 @@ class BlogPlugin extends Plugin implements
 
     public function adminNavigation(): NavGroup
     {
-        return NavGroup::make('Blog', 'book-open')->items([
+        return NavGroup::make('Blog', 'heroicon-o-book-open')->items([
             NavItem::resource(Filament\PostResource::class),
             NavItem::page('Import', 'filament.admin.pages.blog-import')
                 ->can('blog.posts.manage'),

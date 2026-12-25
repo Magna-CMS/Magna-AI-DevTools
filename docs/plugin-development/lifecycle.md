@@ -1,6 +1,7 @@
 # Plugin lifecycle
 
-> Written against Magna core 1.7.x. SDK reference:
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
+> SDK reference:
 > `vendor/magna-cms/plugin-sdk/docs/02-building-plugins/20-plugin-lifecycle.md`.
 
 ## States
@@ -27,7 +28,9 @@ On each request, `PluginManager` boots enabled plugins in dependency order
 - The entry class (`Magna\Plugins\Plugin`) has no-op hooks you override:
   `register()` (container bindings), `boot()` (runtime wiring), `enable()` /
   `disable()` (one-off work on state change), and
-  `upgrade(string $from, string $to)` (data migration between versions).
+  `public function upgrade(string $from, string $to): void` — `$from`/`$to`
+  are **core** versions; called once per core update for enabled plugins,
+  after plugin migrations.
   `getManifest()` and `getBasePath()` give the plugin its own manifest and
   directory.
 - Capability methods (`adminResources()`, `commands()`, …) are called by core

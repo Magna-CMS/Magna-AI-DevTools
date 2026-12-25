@@ -1,6 +1,6 @@
 # Packaging and distribution
 
-> Written against Magna core 1.7.x marketplace/installer behavior.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 ## Building a release zip
 
@@ -39,9 +39,8 @@ local tool configs. Ship a `.sha256` sidecar and verify the published hash.
   oldest SDK minor that has what you need.
 - `magna.json` `compat.magna` is the gate users see. If you adopt an API
   added in core 1.7, set `"magna": "^1.7"` — do not leave a stale `^1.0`.
-- Remember the manifest-source split: composer.json is read from the TAG,
-  magna.json from the DEFAULT BRANCH (see manifest.md). Keep the default
-  branch's magna.json release-accurate.
+- Keep the default branch's magna.json release-accurate (see manifest.md,
+  "Distribution gotchas").
 
 ## Checklist before publishing
 
