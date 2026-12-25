@@ -1,6 +1,6 @@
 # Public API Stability and Releases
 
-> Written against Magna core 1.7.x.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 Two things in this repository are a long-term contract with people you will never meet: the **plugin-facing API**, and the **release archive** that live sites apply to themselves. This file covers both.
 
@@ -20,12 +20,12 @@ Treat all of these as a published contract, not implementation detail.
 
 1. **Do not change a public method signature, a contract interface, or a fired event's payload shape** without first checking for callers. Search every plugin you can reach, including first-party plugins in `plugins-dev/` and the SDK's own tests.
 2. **Deprecate first.** If a break is unavoidable, mark the old method `@deprecated`, keep it working for at least one release, document the replacement, and remove it only in the next major.
-3. **Document breaking changes and migration steps** in `UPGRADING.md` and in the developer-manual page for that API. A changelog line alone is not enough.
+3. **Document breaking changes and migration steps** in the upgrade notes and in the developer-manual page for that API. (`CHANGELOG.md` and `UPGRADING.md` are maintained by the core maintainers outside the public repository; both paths are gitignored there.) A changelog line alone is not enough.
 4. **Prefer extending an existing contract** to adding a new one for a single plugin's benefit. Don't branch core on "is plugin X installed" — put it behind a contract or hook.
 5. Design for third-party developers, not only first-party plugins.
 6. None of this applies to internal classes under `src/Magna/*` that no contract exposes; normal refactor rules apply there.
 
-Semantic versioning, as published in `UPGRADING.md`:
+Semantic versioning:
 
 | Bump | Means |
 |---|---|
@@ -84,7 +84,7 @@ php bin/publish-release.php 1.7.6
 
 Build from the **main checkout**, not a linked worktree: the release gates include plugin gates whose analysis is only reliable there.
 
-Pushing a `v<version>` tag also triggers `.github/workflows/release.yml`, which runs the test suite on PHP 8.3 and 8.4, then runs the same `bin/build-release.php` and attaches both artefacts to the GitHub Release (pre-release when the tag contains `-`). Because CI uses the builder, the published archive is the self-verified, root-forwarder ZIP — never a source tarball.
+Pushing a `v<version>` tag also triggers `.github/workflows/release.yml`, which runs the test suite on PHP 8.3 and 8.4 (plus PHPStan and Pint), then runs the same `bin/build-release.php` and attaches both artefacts to the GitHub Release (pre-release when the tag contains `-`). Because CI uses the builder, the published archive is the self-verified, root-forwarder ZIP — never a source tarball.
 
 ### Release gates
 
@@ -100,7 +100,7 @@ Pushing a `v<version>` tag also triggers `.github/workflows/release.yml`, which 
 
 Both suite gates run serially under `bin/suite-lock.php` (bounded wait). The release scope is the **named** `FirstPartyPlugins` suite, not the whole-`plugins-dev` glob, so another product's tests can never veto a core release.
 
-`--skip-gates` is for one case only: a hotfix while an unrelated gate is red. It prints a red "ships unverified" banner and the tag pipeline still runs everything. Inside GitHub Actions the in-process pass is skipped, because the workflow runs the same gates as its own jobs.
+`--skip-gates` is for one case only: a hotfix while an unrelated gate is red. It prints a red "ships unverified" banner and the tag pipeline still runs tests, PHPStan and Pint. Inside GitHub Actions `bin/build-release.php` skips its in-process gates; `release.yml` runs only tests, PHPStan and Pint — validate, audit and Psalm run only in local builds and `ci.yml`.
 
 ### What the builder guarantees
 
@@ -159,9 +159,8 @@ An update is applied by the release a site is **already running**, which is the 
 
 ## Plugin releases (for first-party plugin repos)
 
-Each plugin is its own repository with its own tag. Two invariants break installs when missed:
+Each plugin is its own repository with its own tag. Two invariants break marketplace installs when missed (`Magna\Marketplace\PluginInstaller::verifyInstalledManifest()` rolls the install back):
 
-- The manifest `name` in `magna.json` must equal the Composer package name in `composer.json`. The installer matches on the manifest name; a mismatch rolls the whole install back.
-- The manifest `version` must match the tag you publish (a leading `v` on the tag is fine). A mismatch rolls the install back, and Packagist will not read a force-moved tag.
-
-The catalog reads `composer.json` from the **tag** and `magna.json` from the **default branch**; keep both coherent at release time.
+- The manifest `name` in `magna.json` must equal the Composer package name in `composer.json`.
+- The manifest `version` must match the published version (a leading `v` on the tag is fine). Packagist will not re-read a force-moved tag, so fix mistakes with a new patch release.
+- Keep `composer.json` and `magna.json` coherent at release time, and keep the default branch's `magna.json` release-accurate.
