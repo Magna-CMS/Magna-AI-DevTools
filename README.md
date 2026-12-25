@@ -5,17 +5,20 @@ Make your AI coding agent Magna-aware.
 Magna AI DevTools teaches AI coding agents — Claude Code, Cursor, Codex, GitHub
 Copilot and any other agent that reads AI guidelines or skills — how Magna CMS
 actually works: its plugin SDK, theme architecture, extension contracts,
-validation tools and quality conventions. With it installed, you can describe a
-plugin or theme in plain language and your agent builds it the Magna way,
-validates it with Magna's own tooling, and prepares it for distribution.
+HTTP and management APIs, validation tools and quality conventions. With it
+installed, you can describe a plugin, theme, core change or app integration in
+plain language and your agent builds it the Magna way, validates it with
+Magna's own tooling, and prepares it for distribution.
 
 ## What you get
 
 - **AI documentation** (`docs/`) — Magna architecture, plugin development,
-  theme development and a catalogue of real-world pitfalls, written for AI
-  agents and grounded in the actual core and SDK implementation.
+  theme development, core contribution rules, API and app-integration
+  references, and a catalogue of real-world pitfalls, written for AI agents
+  and grounded in the actual core and SDK implementation.
 - **Agent skills** (`resources/boost/skills/`) — task-focused instructions for
-  building, testing and publishing Magna plugins and themes.
+  building, testing and publishing Magna plugins and themes, contributing to
+  core (`magna-core-development`), and integrating apps through the API.
 - **Boost guidelines** (`resources/boost/guidelines/`) — picked up
   automatically by [Laravel Boost](https://github.com/laravel/boost) when this
   package is a direct dependency of your project.
