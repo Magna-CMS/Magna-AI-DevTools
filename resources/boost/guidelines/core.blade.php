@@ -8,7 +8,7 @@ The full Magna knowledge pack is in `vendor/magna-cms/devtools/docs/`. Read the 
 - Plugins: `docs/plugin-development/` (structure, manifest, lifecycle, routes-and-api, admin-panels, quality, packaging)
 - Themes: `docs/theme-development/` (structure, addons-and-kits)
 - Subsystem reference: `docs/reference/` (content and delivery, blocks/builder/themes, platform services, plugin runtime and distribution)
-- Lookup catalogues (commands, HTTP API, events, settings, permissions, queues and cache, security and operations, forms and i18n, mail, media): `docs/reference/cli-commands.md`, `http-api.md`, `http-api-management.md`, `events-and-hooks.md`, `settings-and-permissions.md`, `queues-scheduler-and-caching.md`, `security-and-operations.md`, `frontend-forms-and-i18n.md`, `mail-and-notifications.md`, `media-conversions-and-serving.md`, and `docs/reference/first-party-plugins.md` for the bundled plugins. `docs/COVERAGE.md` maps every feature to its doc.
+- Lookup catalogues (commands, HTTP API, events, settings, permissions, queues and cache, security and operations, forms and i18n, mail, media): `docs/reference/cli-commands.md`, `http-api.md`, `http-api-management.md`, `events-and-hooks.md`, `settings-and-permissions.md`, `queues-scheduler-and-caching.md`, `security-and-operations.md`, `frontend-forms-and-i18n.md`, `mail-and-notifications.md`, `media-conversions-and-serving.md`, and `docs/reference/first-party-plugins.md` for the first-party plugins. `docs/COVERAGE.md` maps every feature to its doc.
 - Core contributions: `docs/core-development/`
 - Known failure modes: `docs/pitfalls/common-errors.md`
 

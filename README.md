@@ -17,8 +17,8 @@ Magna's own tooling, and prepares it for distribution.
   references, and a catalogue of real-world pitfalls, written for AI agents
   and grounded in the actual core and SDK implementation.
 - **Agent skills** (`resources/boost/skills/`) — task-focused instructions for
-  building, testing and publishing Magna plugins and themes, contributing to
-  core (`magna-core-development`), and integrating apps through the API.
+  building, testing and publishing Magna plugins and themes, and contributing
+  to core (`magna-core-development`).
 - **Boost guidelines** (`resources/boost/guidelines/`) — picked up
   automatically by [Laravel Boost](https://github.com/laravel/boost) when this
   package is a direct dependency of your project.

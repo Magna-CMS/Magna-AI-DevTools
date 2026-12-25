@@ -39,6 +39,14 @@ Pick the file for your task. Each states the core/SDK version it was verified ag
 - `reference/mail-and-notifications.md` — mail transports and settings, notification channels, admin bell
 - `reference/media-conversions-and-serving.md` — upload ingest, conversions, `/_media` serving, CDN
 - `reference/first-party-plugins.md` — index of per-plugin pages (`pages`, `forms`, `blog`, `docs`, `seo`, `message-lite`, `defence`, `plugin-manager`)
+- `reference/first-party-plugins/pages.md` — public pages, page builder, menus, site kits, experiments
+- `reference/first-party-plugins/forms.md` — form builder, public submission endpoint, submissions inbox
+- `reference/first-party-plugins/blog.md` — posts, taxonomies, comments, delivery API
+- `reference/first-party-plugins/docs.md` — documentation collections, `/docs` reader, API, export/import/sync
+- `reference/first-party-plugins/seo.md` — meta, sitemaps, `llms.txt`, redirects, site scan
+- `reference/first-party-plugins/message-lite.md` — conversations API, events, host integration
+- `reference/first-party-plugins/defence.md` — (not public: stub)
+- `reference/first-party-plugins/plugin-manager.md` — (not public: stub)
 - `COVERAGE.md` — feature-by-feature map of which doc covers what, with status
 
 ## Contributing to core
