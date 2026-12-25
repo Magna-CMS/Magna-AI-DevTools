@@ -1,8 +1,9 @@
 # Theme addons, site kits and safe theme updates
 
-> Written against Magna core 1.7.x. Source of truth: `src/Magna/Themes/`, `plugins-dev/magna/pages/src/SiteKit/` and `plugins-dev/magna/pages/src/Console/` (the page-builder plugin, `magna-cms/pages`). Full reference: `docs/reference/blocks-builder-themes.md`.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0, Pages plugin 0.9.4-alpha (2026-12-26).
+> Source of truth: `src/Magna/Themes/`, `vendor/magna-cms/pages/src/SiteKit/` and `vendor/magna-cms/pages/src/Console/` (page-builder plugin `magna-cms/pages`, public repo `Magna-CMS/Magna-Pages`; `magna:theme:check`, `magna:theme-addon:make` and `magna:site:*` are its commands, not core's). Full reference: `docs/reference/blocks-builder-themes.md`.
 
-Everything here except the manifest parsing needs the page-builder plugin enabled. Core only defines the contracts (`ThemeAudit`, `ThemeContentImporter`, `ThemeContentUpdater`, `ThemeContentRemover`); the plugin implements them.
+Core parses theme and addon manifests, applies addon precedence, and installs themes (backup, then directory swap). Auditing, view resolution and theme content need the page-builder plugin enabled: core only defines those contracts (`ThemeAudit`, `ThemeContentImporter`, `ThemeContentUpdater`, `ThemeContentRemover`); the plugin implements them.
 
 ## 1. Building a theme addon
 
@@ -50,7 +51,7 @@ View chain for a block: `addon → theme → plugin default → core default`. C
 - Addons may ship **only** `views/blocks/*` (audit error otherwise). No layout shell, no system views.
 - `tokens.json` is **additive**: a variable the host theme declares wins; the addon only contributes new ones (including `dark` values).
 
-Same view rules as any theme (no `<script>`, no `app()`/queries, restricted `{!! !!}`): see the reference doc's audit section. Reference addon: `themes/magna/studio-pages-kit`.
+Same view rules as any theme (no `<script>`, no `app()`/queries, restricted `{!! !!}`): see the reference doc's audit section. Reference addon: `themes/magna-cms/studio-pages-kit`.
 
 Removing an addon breaks nothing: the paired plugin's blocks fall back to their own default views.
 
@@ -73,7 +74,7 @@ Without `demoContent`, **every** `starter/*.json` is treated as demo content. De
 
 ### Kit authoring rules
 
-- Cross-reference by slug or handle, never id. A page nests with `"parent": "<slug>"` (or `"<parent/path>"` when slugs repeat); rows may appear in any order.
+- Cross-reference by slug or handle, never id. Page rows have no `parent` key (Pages 0.9.4-alpha).
 - `settings.home_page_slug` / `not_found_page_slug` name pages by slug.
 - Media is referenced by id and is **not bundled**. Prefer theme `assets/` URLs (`/theme-assets/<vendor>/<theme>/<path>`) in starter content, or accept that media must be re-attached.
 - Plugin entities a page references (forms, products…) must travel as plugin sections: a top-level key containing `:` (e.g. `forms:forms`). A plugin contributes them by implementing `RegistersSiteKitSections` and `SiteKitSection`:
@@ -92,11 +93,11 @@ public function apply(array $rows, ?string $actorId = null): int; // upsert; ski
 ### Check, diff, apply
 
 ```bash
-php artisan magna:site:diff themes/acme/aurora/starter/site.json   # read-only report
+php artisan magna:site:diff themes/acme/aurora/starter/site.json   # read-only: pages, templates, menus, plugin sections (not patterns/settings)
 php artisan magna:site:sync themes/acme/aurora/starter/site.json   # upsert, one transaction
 ```
 
-`sync` **upserts**: it replaces a page's whole document when slug+locale already exist and writes `maintenance_mode`. It never deletes rows absent from the kit. Use it for staging → production promotion or for your own scratch site, **not** for pushing a theme's demo onto a site people edit. Admin install flow uses the add-only importer instead (§3).
+`sync` **upserts**: it replaces a page's whole document when slug+locale already exist and writes `maintenance_mode`. It never deletes pages or other rows absent from the kit, but a menu named in the kit has all its items deleted and replaced. Use it for staging → production promotion or for your own scratch site, **not** for pushing a theme's demo onto a site people edit. Admin install flow uses the add-only importer instead (§3).
 
 ## 3. Theme content lifecycle (what the admin flows do)
 
