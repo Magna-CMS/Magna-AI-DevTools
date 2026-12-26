@@ -25,18 +25,47 @@ Magna's own tooling, and prepares it for distribution.
   automatically by [Laravel Boost](https://github.com/laravel/boost) when this
   package is a direct dependency of your project.
 
+## Before you install
+
+Have these in place first:
+
+1. **A Magna project** — a Magna CMS core checkout (1.7+), or a plugin/theme
+   project that requires `magna-cms/plugin-sdk` (1.8+), on PHP 8.3+.
+2. **An AI coding agent** — Claude Code, Cursor, Codex, GitHub Copilot, or any
+   agent that reads AI guidelines or skill files.
+3. **Laravel Boost** (recommended) — the delivery vehicle that writes this
+   package's guidelines and skills into your agent's configuration:
+
+   ```bash
+   composer require --dev laravel/boost
+   ```
+
+   Boost is optional: without it you can still point your agent at the
+   Markdown docs directly (see "Without Boost" below), but you lose the
+   automatic per-agent setup and Boost's own Laravel tools.
+
 ## Install
+
+Step 1 — require the package (it must be a **direct** dev dependency of your
+project; Boost ignores copies pulled in transitively):
 
 ```bash
 composer require --dev magna-cms/devtools
 ```
 
-With Laravel Boost (recommended):
+Step 2 — run Boost's installer:
 
 ```bash
-composer require --dev laravel/boost
 php artisan boost:install
 ```
+
+Third-party packages are opt-in: tick `magna-cms/devtools` when the installer
+asks "Which third-party AI guidelines/skills would you like to install?".
+
+Step 3 — verify: your agent's instructions now include a Magna guideline, and
+its skills list shows the `magna-*` skills (in Claude Code, `/skills` or the
+available-skills list). Re-run `php artisan boost:install` after upgrading the
+package to refresh them.
 
 Boost's installer discovers the Magna guidelines and skills from this package
 and writes them into your agent's configuration. Third-party packages are
@@ -52,10 +81,12 @@ only the packages already listed there:
 }
 ```
 
-Boost only discovers packages that are direct dependencies of your project
-(listed in your own `composer.json`), so a copy pulled in transitively is
-ignored. Without Boost, point your agent at `docs/` directly — every file is
-plain Markdown.
+### Without Boost
+
+Every doc is plain Markdown. Point your agent at
+`vendor/magna-cms/devtools/docs/` directly — for example, reference it from
+your `CLAUDE.md` / agent instructions file — or publish the docs into your
+project (see below) for agents that cannot read `vendor/`.
 
 `magna-cms/plugin-sdk` also ships a generated copy of the same guideline and
 skills (from the SDK release that adds `resources/boost/`), so projects that
@@ -73,6 +104,29 @@ once but adds the guideline to your agent's instructions twice.
 
 The documentation is version-stamped; each file states the core and SDK
 versions it was written against.
+
+## Using it
+
+Once installed, just describe what you want in plain language — the agent
+picks the right skill and follows Magna's own conventions and tooling:
+
+- *"Build a Magna plugin that adds a testimonials content type with an admin
+  resource"* — scaffolds with `magna:plugin:make`, writes the manifest,
+  content type and Filament resource, validates with `magna:plugin:validate`
+  and `magna:plugin:doctor`.
+- *"Create a theme with a pricing block and a blog layout"* — builds the theme
+  the Magna way and checks it with `magna:theme:check` and
+  `magna:block:check`.
+- *"Fetch published articles from my Magna site in this Next.js app"* — uses
+  the delivery API reference: key-pair headers, caching and pagination
+  included.
+- *"Prepare this plugin for the marketplace"` — runs the quality kit and
+  release checklist from the publishing skill.
+- *"Add a setting to core and document it"* — follows the core contribution
+  rules (architecture tests, settings pattern, definition of done).
+
+The skills name real commands and real contracts, so the agent verifies its
+work with Magna's validators instead of guessing.
 
 ## Publishing the docs into your project
 
