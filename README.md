@@ -39,9 +39,29 @@ php artisan boost:install
 ```
 
 Boost's installer discovers the Magna guidelines and skills from this package
-(and from `magna-cms/plugin-sdk`) and writes them into your agent's
-configuration. Without Boost, point your agent at `docs/` directly — every file
-is plain Markdown.
+and writes them into your agent's configuration. Third-party packages are
+opt-in: tick `magna-cms/devtools` when the installer asks "Which third-party AI
+guidelines/skills would you like to install?". Boost remembers the choice in
+`boost.json` under `packages`; a non-interactive run
+(`php artisan boost:install --guidelines --skills --no-interaction`) installs
+only the packages already listed there:
+
+```json
+{
+    "packages": ["magna-cms/devtools"]
+}
+```
+
+Boost only discovers packages that are direct dependencies of your project
+(listed in your own `composer.json`), so a copy pulled in transitively is
+ignored. Without Boost, point your agent at `docs/` directly — every file is
+plain Markdown.
+
+`magna-cms/plugin-sdk` also ships a generated copy of the same guideline and
+skills (from the SDK release that adds `resources/boost/`), so projects that
+require only the SDK are covered too. If your project requires both packages
+directly, tick only `magna-cms/devtools`: selecting both installs the skills
+once but adds the guideline to your agent's instructions twice.
 
 ## Requirements
 
