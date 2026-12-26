@@ -20,7 +20,7 @@ the PR that completes it.
 ### Package plumbing
 - [x] Service provider `Magna\DevTools\DevToolsServiceProvider` (auto-discovered via `extra.laravel.providers`), no-op in Phase 1 except publishing docs path.
 - [x] CI workflow: `composer validate --strict`, markdown link check, SKILL.md frontmatter check (name + description present), Blade guideline renders.
-- [ ] Tag `v0.1.0`; register package on Packagist (owner action: needs the Magna Packagist account).
+- [x] Tag `v0.1.0`; register package on Packagist (owner action: needs the Magna Packagist account). Done 2026-12-26: `magna-cms/devtools` 0.1.0 is live; core adds it in `require-dev` as `^0.1`.
 
 ### Distribution
 - [ ] SDK copy: add `resources/boost/guidelines/core.blade.php` + `resources/boost/skills/` to `Magna-CMS/Magna-Plugin-SDK` (additive, no code change), plus a script in this repo `bin/sync-to-sdk.php` that copies them. Release as an SDK patch.
