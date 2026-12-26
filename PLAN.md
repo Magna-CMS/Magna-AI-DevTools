@@ -22,10 +22,16 @@ architecture, the SDK contracts, the CLI, the quality gates, the failure modes.
    merges for branding only.
 2. **One package, `magna-cms/devtools`**, owns all AI content and (Phase 2)
    the Magna MCP server and installer. Released independently of core and SDK.
-3. **The SDK also ships the guideline + skills** (copied from this repo at SDK
-   release time) so plugin projects that only require the SDK still become
-   Magna-aware. This repo is the single source; the SDK copy is generated.
-4. **MCP server on `laravel/mcp`** (already a core dependency), Phase 2.
+3. **The SDK ships the skills only** (copied from this repo at SDK release
+   time) so plugin projects that only require the SDK still become
+   Magna-aware. The guideline ships only in this package: Boost has no
+   "provided by another package" hook, so a guideline in both packages
+   installs twice when both are selected (issue #3). This repo is the
+   single source; the SDK copy is generated.
+4. **MCP server on `laravel/mcp`**, Phase 2. Core depends on neither
+   `laravel/mcp` nor `laravel/boost` today; the devtools package brings
+   `laravel/mcp` itself in Phase 2, and `laravel/boost` enters a project
+   as a dev dependency alongside `magna-cms/devtools` (issue #2).
    Tools are read-only by default; anything that installs, migrates, publishes
    or writes the database requires explicit user approval in the agent.
 5. **Boost complements, never duplicated.** Boost keeps Laravel-generic tools
@@ -47,7 +53,6 @@ architecture, the SDK contracts, the CLI, the quality gates, the failure modes.
 | Site kits | `magna:site:export/diff/sync` |
 | Permissions | `magna:permissions:list` |
 | Quality gate | `composer plugin-check -- vendor/package` (pint + phpstan + pest) |
-| Laravel AI layer | `laravel/boost` |
 
 ## Repository layout
 
