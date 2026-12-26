@@ -9,7 +9,7 @@ Knowledge pack: `vendor/magna-cms/devtools/docs/` — see `reference/plugin-runt
 
 ## Ground rules
 
-- Pest. Most tests are feature tests. Create with `php artisan make:test --pest <Name>` inside the plugin's `tests/`.
+- Pest. Most tests are feature tests. Create test files by hand inside the plugin's `tests/` (`php artisan make:test` writes to the app's `tests/`, not the plugin's).
 - The suite runs on SQLite in-memory — always. Never point tests at a real database. Production runs on both MySQL and PostgreSQL: anything driver-specific (index name length, JSON column behavior, collation, PostgreSQL type strictness and case-sensitive `LIKE`) is invisible to the suite — test migrations and key queries against both before release.
 - Use factories for models; check existing factory states before building data by hand.
 - Test the changed behavior and its important failure modes; no padding tests.
@@ -23,6 +23,26 @@ Knowledge pack: `vendor/magna-cms/devtools/docs/` — see `reference/plugin-runt
 5. **Lifecycle**: plugin enables cleanly (migrations run, permissions registered); uninstall `--purge` drops exactly the declared tables.
 6. **Contracts**: each capability method returns the expected class list/structure (e.g. `adminResources()`), and site-kit sections round-trip export → apply.
 7. **Personal data**: if `HandlesPersonalData` is implemented, export includes and erase removes the user's data.
+
+## API tokens in tests
+
+`createToken()` sets Sanctum abilities only. Magna reads the token's own `scope` column, which defaults to `delivery`, so a `magna.api:management` route answers 403 `A management-scope token is required for this endpoint.` Set both, as core's own tests do:
+
+```php
+$role = Magna\Auth\Role::factory()->create();
+$role->grant('enquiries.enquiries.manage');
+$user = Magna\Users\User::factory()->create();
+$user->assignRole($role);
+
+$token = $user->createToken('test', ['management'], now()->addDay());
+$token->accessToken->forceFill(['scope' => 'management'])->save();
+
+$this->withToken($token->plainTextToken)->getJson('/api/v1/enquiries/enquiries')->assertOk();
+```
+
+## Plugin factories
+
+The scaffolded `composer.json` maps only `src/`. For `database/factories/`, add a second entry under `autoload.psr-4` (not `autoload-dev`; core's plugin autoloader reads only `autoload`), e.g. `"Acme\\Enquiries\\Database\\Factories\\": "database/factories/"`, run `composer dump-autoload`, and point the model at its factory (`#[UseFactory(...)]` or `newFactory()`).
 
 ## Running
 

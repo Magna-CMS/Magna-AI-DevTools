@@ -1,19 +1,19 @@
 # First-party plugins — index
 
-> Written against Magna core 1.7.x (SDK 1.9.x). Source of truth: `plugins-dev/magna/<slug>` in the core checkout (`magna.json`, entry class, `src/`).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26). Sources: each plugin's public repository under https://github.com/Magna-CMS; the two marked "not public" have no published source.
 
-Eight plugins ship with Magna and are public surface for integrators. Each has a dedicated page covering manifest, permissions, SDK contracts implemented, extension points it provides, settings, commands, routes, admin screens and tables. Enable state decides whether a plugin's commands, routes and permissions exist.
+First-party plugins integrators meet. Each public one has a page covering manifest, permissions, SDK contracts implemented, extension points it provides, settings, commands, routes, admin screens and tables. Enable state decides whether a plugin's commands, routes and permissions exist.
 
-| Plugin | Page | One-line purpose |
-|---|---|---|
-| `pages` | first-party-plugins/pages.md | Page builder, menus, site kits, experiments, theme content bindings |
-| `forms` | first-party-plugins/forms.md | `form` block, submissions, notification mail |
-| `blog` | first-party-plugins/blog.md | Posts, taxonomies, comments, feeds, import/export |
-| `docs` | first-party-plugins/docs.md | Documentation sites: collections, pages, export/import/sync |
-| `seo` | first-party-plugins/seo.md | Meta, sitemaps, robots, llms.txt, redirects, scans |
-| `message-lite` | first-party-plugins/message-lite.md | Messaging API, events, push and email jobs |
-| `defence` | first-party-plugins/defence.md | Captcha providers, login checks, security monitoring |
-| `plugin-manager` | first-party-plugins/plugin-manager.md | Zip install/update of plugins from the admin |
+| Plugin | Page | Source (version verified) | One-line purpose |
+|---|---|---|---|
+| `pages` | [pages](first-party-plugins/pages.md) | [Magna-Pages](https://github.com/Magna-CMS/Magna-Pages) 0.9.4-alpha | Page builder, menus, site kits, experiments, theme content bindings |
+| `forms` | [forms](first-party-plugins/forms.md) | [Magna-Forms](https://github.com/Magna-CMS/Magna-Forms) 0.4.1 | `form` block, submissions, notification mail |
+| `blog` | [blog](first-party-plugins/blog.md) | [Blog](https://github.com/Magna-CMS/Blog) 1.7.3 | Posts, taxonomies, comments, feeds, import/export |
+| `docs` | [docs](first-party-plugins/docs.md) | [Magna-Docs](https://github.com/Magna-CMS/Magna-Docs) 1.3.4 | Documentation sites: collections, pages, export/import/sync |
+| `seo` | [seo](first-party-plugins/seo.md) | [Magna-SEO](https://github.com/Magna-CMS/Magna-SEO) 1.3.1 | Meta, sitemaps, robots, llms.txt, redirects, scans |
+| `message-lite` | [message-lite](first-party-plugins/message-lite.md) | [message-lite](https://github.com/Magna-CMS/message-lite) 1.3.0 | Messaging API, events, push and email jobs |
+| `defence` | [defence](first-party-plugins/defence.md) | not public | Security hardening: login protection, request firewall, integrity scanning |
+| `plugin-manager` | [plugin-manager](first-party-plugins/plugin-manager.md) | not public | Plugin management add-on; not part of a standard install |
 
 ## Rules for agents
 - Extend these plugins only through the extension points their page lists; never patch plugin source for a site-specific need.

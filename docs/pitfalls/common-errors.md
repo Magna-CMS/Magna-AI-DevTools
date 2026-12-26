@@ -1,5 +1,6 @@
 # Common errors and how to fix them
 
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 > Field-tested failure modes from building and shipping production Magna
 > plugins and themes (core 1.4–1.7). Each entry: symptom, cause, fix.
 
@@ -17,9 +18,8 @@
   Packagist will not re-read it.
 
 ### Catalogue shows wrong compatibility for a released version
-- **Cause:** marketplace reads `composer.json` from the tag but `magna.json`
-  from the default branch. A default branch already bumped for the next dev
-  cycle (new `compat.magna`) poisons the released entry.
+- **Cause:** the default branch's `magna.json` was already bumped for the next
+  dev cycle (new `version` or `compat.magna`) when the release went out.
 - **Fix:** keep the default branch's `magna.json` release-accurate; do dev
   work on a branch.
 
@@ -85,10 +85,12 @@
 ### Stale views after a theme update
 - **Cause:** compiled Blade views keyed by file mtime; zip extraction can
   preserve old mtimes.
-- **Fix:** update through the theme updater (which clears compiled views)
+- **Fix:** update through the theme updater (which re-stamps the mtimes of
+  views under the replaced theme directory; it does not clear compiled views)
   or run `php artisan view:clear` after manual deploys.
 
 ### `magna:theme:check` fails on "restricted view rules"
+- **Note:** the command comes from the Pages plugin (`magna-cms/pages`), not core.
 - **Cause:** a theme view calls `app()`, queries a model, or contains
   business logic.
 - **Fix:** move data fetching into a component/page class or a block data
@@ -100,6 +102,15 @@
   CDN by hostname, or lower the HTML edge TTL.
 
 ## Quality gates
+
+### Scaffolded `tests/ManifestTest.php` fails after raising `compat.magna`
+- **Symptom:** `test_manifest_is_valid` fails on the last assertion once the
+  manifest says e.g. `"magna": "^1.7"`.
+- **Cause:** the scaffold (core 1.7.6) hardcodes
+  `isCompatibleWith('1.0.0')`, which only suits the default `^1.0`.
+- **Fix:** assert against the core version you run on. Inside a Magna app use
+  `\Magna\MagnaServiceProvider::VERSION`; if the test must also run without
+  core, use a literal version inside your constraint (e.g. `'1.7.6'`).
 
 ### PHPStan reports impossible errors (e.g. "return statement is missing" on a one-line return) only in a second checkout
 - **Cause:** the second checkout's `.env` points `DB_DATABASE` at another

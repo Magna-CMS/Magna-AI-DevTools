@@ -14,16 +14,21 @@ declare(strict_types=1);
  * pages/resources, queued jobs, scheduled tasks and the public surface of the
  * first-party plugins.
  *
- * Public-safety: only core and the public first-party plugins are reported
- * (see PUBLIC_PLUGINS). Config values and environment values are never
- * printed — only key names and types. Pass --all-plugins to include every
- * plugin in the checkout (local use only; never commit that output).
+ * Public-safety: only core, the SDK and the six public first-party plugins are
+ * reported (see PUBLIC_PLUGINS); proprietary plugins are left out. Config and
+ * environment values are never printed — only key names and types; e-mail
+ * addresses, local paths and hostnames in source text are redacted. Pass
+ * --all-plugins to include every plugin in the checkout (local use only; never
+ * commit that output).
  *
  * This is the seed of the Phase 2 doc-lint task: docs/COVERAGE.md and every
  * generated table in docs/reference/ derive from this output.
  */
 
-const PUBLIC_PLUGINS = ['pages', 'docs', 'seo', 'forms', 'blog', 'plugin-manager', 'message-lite', 'defence'];
+const PUBLIC_PLUGINS = ['pages', 'forms', 'blog', 'docs', 'seo', 'message-lite'];
+
+/** Inventory keys whose values are free text taken from source, where hostnames are redacted. */
+const FREE_TEXT_KEYS = ['description', 'doc', 'summary', 'default', 'command', 'methods', 'payload'];
 
 $args = array_slice($argv, 1);
 $core = null;
@@ -106,7 +111,16 @@ $keep = static function (string $origin) use ($allPlugins): bool {
     return false;
 };
 
-$rel = static fn (?string $f): ?string => $f === null ? null : ltrim(str_replace(norm((string) realpath($GLOBALS['core'])), '', norm((string) (realpath($f) ?: $f))), '/');
+/** Path relative to the core checkout; only the file name for anything outside it (symlinked SDK or plugin). */
+$rel = static function (?string $f) use ($core): ?string {
+    if ($f === null) {
+        return null;
+    }
+
+    $f = norm((string) (realpath($f) ?: $f));
+
+    return str_starts_with($f, $core.'/') ? substr($f, strlen($core) + 1) : basename($f);
+};
 
 /** Class discovery -------------------------------------------------------- */
 
@@ -211,6 +225,35 @@ function sigOf(ReflectionMethod $m): string
     return ($m->isStatic() ? 'static ' : '').$m->getName().'('.implode(', ', $params).')'.($m->hasReturnType() ? ': '.typeStr($m->getReturnType()) : '');
 }
 
+function redactHosts(string $text): string
+{
+    return preg_replace('/\b(?!(?:[\w-]+\.)*(?:example|github|laravel|php|filamentphp|composer|packagist|mozilla|w3|schema|json-schema|google|cloudflare|bing|indexnow|sitemaps|yoast|wordpress)\.[a-z]+\b)[\w-]+(?:\.[\w-]+)*\.(?:dev|com|io|net|app|org|co|in)\b/i', '[redacted]', $text) ?? '';
+}
+
+/** Last pass over the whole inventory: e-mail addresses and local paths everywhere, hostnames in free text. */
+function scrub(mixed $value, bool $freeText = false): mixed
+{
+    if (is_array($value)) {
+        foreach ($value as $key => $item) {
+            $value[$key] = scrub($item, $freeText || in_array($key, FREE_TEXT_KEYS, true));
+        }
+
+        return $value;
+    }
+
+    if (! is_string($value)) {
+        return $value;
+    }
+
+    $value = preg_replace(
+        ['/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/', '#(?<![\w:/])(?:[A-Za-z]:[\\\\/]|/(?:home|Users|var|srv|opt|tmp|mnt)/)[^\s\'"]*#'],
+        ['[redacted]', '[path]'],
+        $value,
+    ) ?? '';
+
+    return $freeText ? redactHosts($value) : $value;
+}
+
 function docFirstLine(?string $doc): string
 {
     if ($doc === null || $doc === false) {
@@ -222,7 +265,7 @@ function docFirstLine(?string $doc): string
 
         if ($line !== '' && ! str_starts_with($line, '@')) {
             // Public-safety: never let private hostnames through doc comments.
-            return preg_replace('/\b(?!(?:[\w-]+\.)*(?:example|github|laravel|php|filamentphp|composer|packagist|mozilla|w3|schema|json-schema|google|cloudflare|bing|indexnow|sitemaps|yoast|wordpress)\.[a-z]+\b)[\w-]+(?:\.[\w-]+)*\.(?:dev|com|io|net|app|org|co|in)\b/i', '[redacted]', $line) ?? '';
+            return redactHosts($line);
         }
     }
 
@@ -281,6 +324,19 @@ $commandNames = array_flip(array_column($commands, 'name'));
 
 // 2. HTTP routes ---------------------------------------------------------------
 $routes = [];
+$aliases = app('router')->getMiddleware();
+
+/** Private plugins can attach middleware to public routes; drop those names too. */
+$publicMiddleware = static function (string $middleware) use ($aliases, $keep, $core, $sdk, $allPlugins): bool {
+    $name = explode(':', $middleware, 2)[0];
+    $cls = $aliases[$name] ?? $name;
+
+    if ($allPlugins || ! str_starts_with($cls, 'Magna') || ! class_exists($cls)) {
+        return true;
+    }
+
+    return $keep(originOf((new ReflectionClass($cls))->getFileName() ?: null, $core, $sdk));
+};
 
 foreach (Route::getRoutes() as $route) {
     $action = $route->getAction();
@@ -313,7 +369,7 @@ foreach (Route::getRoutes() as $route) {
         'name' => $route->getName(),
         'handler' => $handler,
         'origin' => $origin,
-        'middleware' => array_values(array_map(static fn ($m) => is_string($m) ? $m : 'closure', $route->gatherMiddleware())),
+        'middleware' => array_values(array_filter(array_map(static fn ($m) => is_string($m) ? $m : 'closure', $route->gatherMiddleware()), $publicMiddleware)),
     ];
 }
 
@@ -322,27 +378,6 @@ $inv['routes'] = $routes;
 
 // 3. Permissions ----------------------------------------------------------------
 $registry = app(Magna\Auth\PermissionRegistry::class)->all();
-$pluginKeys = [];
-$privatePrefixes = [];
-
-foreach (glob($core.'/plugins-dev/magna/*/magna.json') ?: [] as $mf) {
-    $slug = basename(dirname($mf));
-    $m = json_decode((string) file_get_contents($mf), true) ?: [];
-    $public = $allPlugins || in_array($slug, PUBLIC_PLUGINS, true);
-
-    foreach ((array) ($m['permissions'] ?? []) as $k) {
-        $key = is_array($k) ? ($k['key'] ?? $k['name'] ?? null) : $k;
-
-        if (is_string($key)) {
-            $pluginKeys[$key] = $public ? $slug : null;
-        }
-    }
-
-    if (! $public) {
-        $privatePrefixes[] = explode('.', (string) ($m['permissions'][0] ?? $slug))[0];
-        $privatePrefixes[] = $slug;
-    }
-}
 
 // A key is public only if its literal text appears in core source or in a public
 // plugin (source or manifest). Keys only registered by private plugins, or built
@@ -537,6 +572,12 @@ $wired = [];
 
 foreach (['Magna\\', 'Illuminate\\Auth\\Events\\Login', 'Illuminate\\Auth\\Events\\Failed'] as $prefix) {
     foreach ((new ReflectionProperty($dispatcher, 'listeners'))->getValue($dispatcher) as $event => $ls) {
+        // Event class names from private plugins must not appear.
+        if (! $allPlugins && str_starts_with((string) $event, 'Magna\\')
+            && ! (class_exists((string) $event) && $keep(originOf((new ReflectionClass((string) $event))->getFileName() ?: null, $core, $sdk)))) {
+            continue;
+        }
+
         if (str_starts_with((string) $event, $prefix) && ! isset($wired[$event])) {
             $wired[$event] = count($ls);
         }
@@ -648,7 +689,14 @@ foreach (glob($core.'/src/Magna/Config/defaults/*.php') ?: [] as $f) {
 }
 
 $cfg = [];
-$flatten((array) config('magna'), 'magna');
+// Only sections core itself ships: plugins can merge their own keys under `magna`.
+$runtime = (array) config('magna');
+
+if (! $allPlugins) {
+    $runtime = array_intersect_key($runtime, (array) require $core.'/src/Magna/Config/defaults/magna.php');
+}
+
+$flatten($runtime, 'magna');
 $inv['config_runtime_keys'] = $cfg;
 
 // 11. First-party plugin public surface -----------------------------------------------------------
@@ -690,7 +738,7 @@ $inv['plugins'] = $plugins;
 // Core filament panel pages are listed in $inv['admin'] (kind: page|resource|widget).
 
 $flags = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | ($pretty ? JSON_PRETTY_PRINT : 0);
-$json = json_encode($inv, $flags | JSON_PARTIAL_OUTPUT_ON_ERROR)."\n";
+$json = json_encode(scrub($inv), $flags | JSON_PARTIAL_OUTPUT_ON_ERROR)."\n";
 if ($outFile !== null) {
     file_put_contents($outFile, $json);
 } else {

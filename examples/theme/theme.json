@@ -1,0 +1,33 @@
+{
+    "name": "acme/aurora",
+    "displayName": "Aurora",
+    "description": "An example theme for Magna Pages.",
+    "version": "1.0.0",
+    "author": "Acme",
+    "license": "MIT",
+    "homepage": "https://example.com/aurora",
+    "screenshot": "screenshot.png",
+    "type": "magna-theme",
+    "compat": {
+        "magna": "^1.7.6",
+        "plugins": {
+            "magna-cms/pages": ">=0.9"
+        }
+    },
+    "tags": [
+        "business",
+        "editorial"
+    ],
+    "blockSeeds": {
+        "heading": {
+            "level": "h2",
+            "text": "Section title"
+        },
+        "features": {
+            "layout": "icon-grid"
+        }
+    },
+    "demoContent": [
+        "starter/site.json"
+    ]
+}

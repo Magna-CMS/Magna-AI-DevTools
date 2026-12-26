@@ -19,8 +19,8 @@ Magna's own tooling, and prepares it for distribution.
   references, and a catalogue of real-world pitfalls, written for AI agents
   and grounded in the actual core and SDK implementation.
 - **Agent skills** (`resources/boost/skills/`) — task-focused instructions for
-  building, testing and publishing Magna plugins and themes, contributing to
-  core (`magna-core-development`), and integrating apps through the API.
+  building, testing and publishing Magna plugins and themes, and contributing
+  to core (`magna-core-development`).
 - **Boost guidelines** (`resources/boost/guidelines/`) — picked up
   automatically by [Laravel Boost](https://github.com/laravel/boost) when this
   package is a direct dependency of your project.
@@ -73,6 +73,32 @@ once but adds the guideline to your agent's instructions twice.
 
 The documentation is version-stamped; each file states the core and SDK
 versions it was written against.
+
+## Publishing the docs into your project
+
+The package's service provider is auto-discovered. To copy the docs into your
+project (for agents that cannot read `vendor/`):
+
+```bash
+php artisan vendor:publish --tag=magna-devtools-docs
+```
+
+This writes them to `docs/magna-devtools/`. Re-run it after upgrading the
+package to refresh them.
+
+## Checking the docs against core
+
+`bin/doc-lint.php` checks that the paths, `Magna\...` classes and `magna:*`
+commands the docs, guideline and skills cite exist in a core checkout (and, when
+given, the Plugin SDK and Pages checkouts):
+
+```bash
+composer doc-lint -- ../Magna --sdk=../Magna-Plugin-SDK --pages=../Magna-Pages
+```
+
+It exits 1 on any miss and prints `file:line: kind: citation (reason)`; `--json`
+gives a machine-readable report. A line can exempt a deliberately false citation
+with `<!-- doc-lint-ignore: <citation> -->`. CI runs it against core v1.7.6.
 
 ## Roadmap
 

@@ -1,10 +1,10 @@
 # Queues, scheduler and caching
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26), Pages 0.9.4-alpha, Blog 1.7.3, SEO 1.3.1, message-lite 1.3.0.
 
 How background work runs (queued jobs, the Laravel scheduler) and every cache layer a plugin or integrator touches (delivery response/ETag caches, edge/CDN purge, settings cache, public page-cache events). Event and webhook details are in [events-and-hooks.md](events-and-hooks.md).
 
-Source of truth: `src/Magna/MagnaServiceProvider.php` (~221-235), `Settings/PerformanceSettings.php`, `Settings/PerformanceServiceProvider.php`, `Settings/SettingsCache.php`, `Delivery/{TagAwareCache,ResponseCacheService,ETagService,SurrogateKeyCollector}.php`, `Delivery/EdgeCache/*`, `Delivery/Listeners/DeliveryCacheInvalidator.php`, `Delivery/Controllers/DeliveryController.php`, `Frontend/Events/*`, `Frontend/CacheCollector.php`, `config/queue.php`, `config/cache.php`, `Config/defaults/magna.php`, each `*ServiceProvider` that registers `Schedule`.
+Source of truth: `src/Magna/MagnaServiceProvider.php`, `Settings/PerformanceSettings.php`, `Settings/PerformanceServiceProvider.php`, `Settings/SettingsCache.php`, `Delivery/{TagAwareCache,ResponseCacheService,ETagService,SurrogateKeyCollector}.php`, `Delivery/EdgeCache/*`, `Delivery/Listeners/DeliveryCacheInvalidator.php`, `Delivery/Controllers/DeliveryController.php`, `Frontend/Events/*`, `Frontend/CacheCollector.php`, `config/queue.php`, `config/cache.php`, `Config/defaults/magna.php`, each `*ServiceProvider` that registers `Schedule`.
 
 ## 1. Queues
 
@@ -38,9 +38,6 @@ $schedule->command('queue:work', ['--stop-when-empty', '--max-time=55', '--tries
 | `Magna\Updater\CoreUpdateJob` | job | default |  | 1800 | core |
 | `Magna\Updater\FinalizeCoreUpdateJob` | job | default | 5 | 900 | core |
 | `Magna\Webhooks\Jobs\DispatchWebhookJob` | job | default | 6 |  | core |
-| `Magna\Defence\Jobs\RunBaselineJob` | job | default |  | 600 | plugin:defence |
-| `Magna\Defence\Jobs\RunIntegrityScanJob` | job | default |  | 600 | plugin:defence |
-| `Magna\Defence\Notifications\{AttackDetected,CveAlert,IntegrityAlert,NewSignIn,SecurityDigest}Notification` | notification | default |  |  | plugin:defence |
 | `Magna\MessageLite\Jobs\SendMessagePush` | job | default (or configured) |  |  | plugin:message-lite |
 | `Magna\MessageLite\Jobs\SendOfflineEmail` | job | default (or configured) |  |  | plugin:message-lite |
 | `Magna\Seo\Jobs\FlushIndexNowQueueJob` | job | default | 2 |  | plugin:seo |
@@ -58,7 +55,6 @@ $schedule->command('queue:work', ['--stop-when-empty', '--max-time=55', '--tries
 | `ProcessMediaConversionJob` | `MediaIngestor` (on ingest, one per preset), `magna:media:reconvert` | No `failed()`; silently returns if media/preset/file is missing (file missing is logged as a warning) |
 | `CoreUpdateJob` | `Updater\CoreUpdateStarter` | Runs the updater; on switch dispatches `FinalizeCoreUpdateJob` with 5 s delay |
 | `FinalizeCoreUpdateJob` | `CoreUpdateJob` | `tries = 5`; releases itself if the worker still holds old-release classes (needs a fresh worker). A scheduled `magna:core:resume` is the fallback carrier |
-| `RunBaselineJob`, `RunIntegrityScanJob` | Defence dashboard page actions | No retry config; timeout 600 |
 | `RunSiteScanJob` | SEO `seo:scan` command, SEO dashboard, and the scheduler entry (`seo.scan.schedule`) | `tries = 1`, timeout 900 |
 | `FlushIndexNowQueueJob` | SEO `PingIndexNow` listener, delayed by a configured number of seconds | `tries = 2` |
 | `SendMessagePush`, `SendOfflineEmail` | Message Lite `QueueMessageDeliveries` listener on `MessageCreated` | Plugin-defined |
@@ -88,14 +84,6 @@ The host must run `php artisan schedule:run` **every minute** (`* * * * * cd /pa
 | `*/5 * * * *` | `blog:flush-views` (plugin: blog) | yes |
 | `0 * * * *` | `magna:pages:cache-prune` (plugin: pages) |  |
 | `0 3 * * 0` | `seo:scan` (plugin: seo) | yes |
-| `0 3 * * *` | `magna:defence:scan` (plugin: defence) |  |
-| `0 4 * * 1` | `magna:defence:cve-scan` (plugin: defence) |  |
-| `0 5 * * *` | `magna:defence:reputation-refresh` (plugin: defence) |  |
-| `0 6 * * *` | `magna:defence:audit-snapshot` (plugin: defence) |  |
-| `30 6 * * *` | `magna:defence:hub-report` (plugin: defence) |  |
-| `0 7 * * *` | `magna:defence:digest` (plugin: defence) |  |
-| `30 2 * * *` | `magna:defence:purge-events` (plugin: defence) |  |
-| `0 * * * *` | `magna:defence:baseline-scan` (plugin: defence) |  |
 
 (Plus `queue:work --stop-when-empty --max-time=55 --tries=3`, every minute, `withoutOverlapping`, `evenInMaintenanceMode`, `runInBackground`, only when `queue.default !== 'sync'`.)
 
@@ -127,7 +115,7 @@ $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
 A plugin entry class extends `Magna\Plugins\Plugin` (not a ServiceProvider), and the first-party plugins use these patterns instead of `callAfterResolving`:
 
 ```php
-// Defence / Pages: handle both orders (Schedule may already be resolved)
+// Pages: handle both orders (Schedule may already be resolved)
 $register = static function (Schedule $s): void { $s->command('acme:sync')->hourly(); };
 $this->app->afterResolving(Schedule::class, static fn (Schedule $s) => $register($s));
 if ($this->app->resolved(Schedule::class)) { $register($this->app->make(Schedule::class)); }
@@ -212,12 +200,12 @@ use Magna\Frontend\Events\PublicContentChanged;
 use Magna\Frontend\Events\PublicUrlsMoved;
 use Magna\Frontend\UrlMove;
 
-PublicContentChanged::dispatch(['acme:widget:42', 'acme:widgets'], 'acme/widgets'); // purge by tag
-PublicContentChanged::all('acme/widgets');                                          // flush everything (returns the event; dispatch it)
+event(PublicContentChanged::tagged(['acme:widget:42', 'acme:widgets'], 'acme/widgets')); // purge by tag
+event(PublicContentChanged::all('acme/widgets'));                                   // flush everything
 PublicUrlsMoved::dispatch([new UrlMove('/old-slug', '/new-slug', 301)], 'acme/widgets');
 ```
 
-(`::all()` and `::tagged()` only construct; wrap with `event()` / `->dispatch` as needed — Blog does `$events->dispatch(PublicContentChanged::tagged([...], $source))`.)
+(`::all()` and `::tagged()` only construct the event; pass it to `event()` or a dispatcher — Blog does `$events->dispatch(PublicContentChanged::tagged([...], $source))`.)
 
 Tag convention: the owning plugin tags a response via `Frontend\CacheCollector::tag(string ...$tags)` while rendering (Blog uses `blog:posts` and `blog:post:<id>`; Pages uses `page:<key>`); choose `<vendor-or-plugin>:<thing>[:<id>]`. The collector also has `expireAt(?DateTimeInterface)` (earliest wins) and `veto(string $reason)` (response must not be cached). Core itself dispatches `PublicContentChanged::all()` after theme/plugin files are installed/updated/switched (`RenderedOutputRefresher`).
 

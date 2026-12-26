@@ -1,14 +1,15 @@
 # Quality gates for plugins
 
-> Written against Magna core 1.7.x toolchain.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 Magna ships a per-plugin quality toolchain. AI agents must run it and report
 honestly — never claim green without running.
 
 ## The plugin quality kit
 
-Four files every serious plugin carries (copy them from an existing
-first-party plugin or the starter template):
+Four files every serious plugin carries. `magna:plugin:make` (core 1.7.6)
+creates **none of them** (see `structure.md` for what it does create), so add
+them yourself:
 
 | File | Purpose |
 |---|---|
@@ -17,7 +18,39 @@ first-party plugin or the starter template):
 | `.githooks/pre-commit` | Runs pint + phpstan on staged files |
 | `.githooks/commit-msg` | Enforces commit subject format |
 
-Arm the hooks once per clone: `git config core.hooksPath .githooks`.
+Without `pint.json` or `phpstan.neon.dist`, `composer plugin-check` **skips**
+that gate (yellow notice) and can still exit 0, so a fresh scaffold passing the
+gate has not been style-checked or analysed.
+
+Minimal content, as used by the public first-party plugin
+[Magna-CMS/Magna-Forms](https://github.com/Magna-CMS/Magna-Forms).
+
+`pint.json`:
+
+```json
+{
+    "preset": "laravel"
+}
+```
+
+`phpstan.neon.dist` (paths are relative to `plugins-dev/vendor/package/`):
+
+```neon
+includes:
+    - ../../../vendor/larastan/larastan/extension.neon
+
+parameters:
+    level: 8
+    tmpDir: build/phpstan
+    paths:
+        - src
+```
+
+Add `database` under `paths` if you ship factories, and `/build/` to the
+plugin's `.gitignore`. Copy `.githooks/pre-commit` and `.githooks/commit-msg`
+from that repository's `.githooks/` directory, then arm them once per clone of
+the plugin repository: `git config core.hooksPath .githooks` (on macOS and
+Linux also `chmod +x .githooks/*`).
 
 ## Running the gate
 

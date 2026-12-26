@@ -13,7 +13,11 @@
         { "name": "Magna Team" }
     ],
     "require": {
-        "php": "^8.3"
+        "php": "^8.3",
+        "illuminate/support": "^13.0"
+    },
+    "require-dev": {
+        "illuminate/view": "^13.0"
     },
     "suggest": {
         "laravel/boost": "Installs the Magna guidelines and skills into your AI coding agent via php artisan boost:install.",
@@ -23,6 +27,26 @@
         "psr-4": {
             "Magna\\DevTools\\": "src/"
         }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Magna\\DevTools\\DevToolsServiceProvider"
+            ]
+        }
+    },
+    "scripts": {
+        "check": [
+            "@composer validate --strict --no-check-lock",
+            "@php bin/check-links.php",
+            "@php bin/check-skills.php",
+            "@php bin/check-guideline.php"
+        ],
+        "doc-lint": "@php bin/doc-lint.php"
+    },
+    "scripts-descriptions": {
+        "check": "Validate composer.json, Markdown links and the docs index, skill frontmatter, and that the Boost guideline renders unchanged.",
+        "doc-lint": "Check cited paths, classes and magna:* commands against reference checkouts: composer doc-lint -- <core> [--sdk=<dir>] [--pages=<dir>] [--json]. Not part of check (needs checkouts)."
     },
     "minimum-stability": "stable",
     "config": {

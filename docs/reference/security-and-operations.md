@@ -1,10 +1,10 @@
 # Security surface, installer, backups and core updates
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 What a plugin, theme or integrator touches in Magna's security and operations layer: response headers, the admin CSP, two-factor authentication, throttles, API protections, the first-run installer, the Backup Manager and the core updater. It documents how to configure and integrate, and what never to do. It does not describe internals that only matter to someone attacking them.
 
-Source of truth: `src/Magna/Auth` (`Http/Middleware/*`, `routes/web.php`, `routes/api.php`, `LoginThrottle.php`, `PasswordRules.php`, `AuthServiceProvider.php`), `src/Magna/Settings/SecuritySettings.php`, `src/Magna/Settings/BackupSettings.php`, `src/Magna/Config/defaults/{magna,trustedproxy}.php`, `bootstrap/app.php`, `src/Magna/Install`, `src/Magna/Backup`, `src/Magna/Updater`, `src/Magna/Admin/AdminPanelProvider.php`; first-party `defence` plugin for its header settings.
+Source of truth: `src/Magna/Auth` (`Http/Middleware/*`, `routes/web.php`, `routes/api.php`, `LoginThrottle.php`, `PasswordRules.php`, `AuthServiceProvider.php`), `src/Magna/Settings/SecuritySettings.php`, `src/Magna/Settings/BackupSettings.php`, `src/Magna/Config/defaults/{magna,trustedproxy}.php`, `bootstrap/app.php`, `src/Magna/Install`, `src/Magna/Backup`, `src/Magna/Updater`, `src/Magna/Admin/AdminPanelProvider.php`.
 
 Related docs: login checks and captcha contracts are in [platform-services.md](platform-services.md) ("Auth: login checks and captcha"); API keys and tokens in [api-credentials-and-app-connections.md](api-credentials-and-app-connections.md); core update flow in [plugin-runtime-and-distribution.md](plugin-runtime-and-distribution.md) section 10; block permissions in [blocks-builder-themes.md](blocks-builder-themes.md).
 
@@ -31,7 +31,7 @@ Related docs: login checks and captcha contracts are in [platform-services.md](p
 
 | Property | Type / default | Effect |
 |---|---|---|
-| `force_https` | `bool` `false` | `ForceHttpsMiddleware` (prepended to the `web` group) answers a non-secure request with a **301** to the `https://` URL of the same URI. Fails open (no redirect) when the settings table is unreadable (installer). Not applied to the `api` group |
+| `force_https` | `bool` `false` | `ForceHttpsMiddleware` (prepended to the `web` group) answers a non-secure request with a **301** to the `https://` URL of the same URI. No redirect happens while the settings table is unreadable (before install). Not applied to the `api` group |
 | `require_email_verification` | `bool` `false` | registration redirects to the verification notice instead of logging the user in |
 | `session_lifetime` | `int` `120` (minutes) | overrides `config('session.lifetime')` at provider boot (web requests only; skipped in console) |
 
@@ -50,7 +50,7 @@ When both core and the plugin manage the same header, check the actual response 
 - `config/trustedproxy.php` forwards to `src/Magna/Config/defaults/trustedproxy.php`. Single key: `proxies`.
 - Env `TRUSTED_PROXIES`: unset or empty -> `null` (trust nothing); `*` -> trust all; otherwise a comma-separated list of addresses or CIDR ranges. Prefer an explicit list. `*` also trusts `X-Forwarded-Host`, so use it only behind a single trusted proxy that strips inbound forwarding headers.
 - Behind a proxy or CDN without this set: `request()->ip()` is the proxy's IP (audit log and login throttling see the wrong address) and `isSecure()` is false.
-- Trusted hosts: `bootstrap/app.php` calls `trustHosts()`; allowed = `APP_URL` host plus subdomains plus the comma-separated `magna.security.trusted_hosts` (env `MAGNA_TRUSTED_HOSTS`). Any other `Host` gets a 400 before absolute URLs (reset links) are built. Before install every host is allowed. A site reached at an extra address must list it in `MAGNA_TRUSTED_HOSTS`.
+- Trusted hosts: `bootstrap/app.php` calls `trustHosts()`; allowed = `APP_URL` host plus subdomains plus the comma-separated `magna.security.trusted_hosts` (env `MAGNA_TRUSTED_HOSTS`). Any other `Host` gets a 400 before absolute URLs (reset links) are built. The list applies once the site is installed. A site reached at an extra address must list it in `MAGNA_TRUSTED_HOSTS`.
 
 ---
 
@@ -66,7 +66,7 @@ What a plugin's admin views and scripts must do:
 
 - Ship JS/CSS as same-origin files (Filament asset registration, Vite output under your own public path). Never load scripts, styles, fonts or frames from a CDN or third-party host: they are blocked by `script-src`/`style-src`/`font-src`/`frame-src`.
 - Never `fetch`/XHR/WebSocket to a foreign origin from admin pages: `connect-src` is `'self' blob:`. Proxy through your own server route.
-- Images from foreign origins are blocked (only `self`, `data:`, `blob:` and the hub origin). Ingest remote images into the media library instead of hotlinking.
+- Images from foreign origins are blocked (only `self`, `data:`, `blob:` and one core-defined origin). Ingest remote images into the media library instead of hotlinking.
 - Do not set your own `Content-Security-Policy` on panel responses unless you are deliberately replacing the whole policy (a response CSP disables this middleware for that response).
 - Forms must post to the same origin (`form-action 'self'`); the panel cannot be framed (`frame-ancestors 'none'`).
 - Write plugin admin code with same-origin assets only: no inline event handlers, no inline `<script>`/`style=`, and no `eval`/`new Function`.
@@ -95,17 +95,17 @@ Defined in `src/Magna/Auth/routes/web.php`. The panel's Filament login is the si
 |---|---|---|---|
 | GET | `/auth/login` | `auth.login` | `guest` |
 | GET | `/auth/register` | `auth.register` | `guest` |
-| POST | `/auth/register` | `auth.register.store` | `guest`, `throttle:6,1` |
+| POST | `/auth/register` | `auth.register.store` | `guest`, `throttle` |
 | GET | `/auth/forgot-password` | `password.request` | `guest` |
-| POST | `/auth/forgot-password` | `password.email` | `guest`, `throttle:6,1` |
+| POST | `/auth/forgot-password` | `password.email` | `guest`, `throttle` |
 | GET | `/auth/reset-password/{token}` | `password.reset` | `guest` |
-| POST | `/auth/reset-password` | `password.update` | `guest`, `throttle:10,1` |
+| POST | `/auth/reset-password` | `password.update` | `guest`, `throttle` |
 | GET | `/auth/two-factor-challenge` | `auth.two-factor.challenge` | `guest` |
-| POST | `/auth/two-factor-challenge` | `auth.two-factor.challenge.verify` | `guest`, `throttle:5,1` |
+| POST | `/auth/two-factor-challenge` | `auth.two-factor.challenge.verify` | `guest`, `throttle` |
 | POST | `/auth/logout` | `auth.logout` | `auth`, `EnsureTwoFactorEnrolled` |
 | GET | `/auth/verify-email` | `verification.notice` | `auth`, `EnsureTwoFactorEnrolled` |
-| GET | `/auth/verify-email/{id}/{hash}` | `verification.verify` | `auth`, `EnsureTwoFactorEnrolled`, `signed`, `throttle:6,1` |
-| POST | `/auth/email/verification-notification` | `verification.send` | `auth`, `EnsureTwoFactorEnrolled`, `throttle:6,1` |
+| GET | `/auth/verify-email/{id}/{hash}` | `verification.verify` | `auth`, `EnsureTwoFactorEnrolled`, `signed`, `throttle` |
+| POST | `/auth/email/verification-notification` | `verification.send` | `auth`, `EnsureTwoFactorEnrolled`, `throttle` |
 | POST | `/auth/two-factor/enrol` | `auth.two-factor.enrol` | `auth`, `EnsureTwoFactorEnrolled` |
 | POST | `/auth/two-factor/confirm` | `auth.two-factor.confirm` | `auth`, `EnsureTwoFactorEnrolled` |
 | DELETE | `/auth/two-factor` | `auth.two-factor.disable` | `auth`, `EnsureTwoFactorEnrolled` |
@@ -120,7 +120,7 @@ Throttle values above are exact (`throttle:max,minutes` per route). Registration
 
 - Service: `Magna\Auth\TwoFactorService` (`generateSecret()`, `getQrCodeUrl()`, `getQrCodeSvg()`, `verify($secret, $code)`, `generateRecoveryCodes(?int $count)`, `redeemRecoveryCode($codes, $input)`). Config `magna.two_factor`: `issuer` (env `APP_NAME`), `recovery_codes` (env `MAGNA_2FA_RECOVERY_CODES`, default 8), `window` (env `MAGNA_2FA_WINDOW`, default 1).
 - User columns: `two_factor_secret` (cast `encrypted`), `two_factor_recovery_codes` (cast `encrypted:array`), `two_factor_confirmed_at`. `two_factor_secret` and `two_factor_recovery_codes` are in the model's hidden attributes.
-- **Login flow:** the Filament login page checks the password, then if the user has `two_factor_confirmed_at` set, stores `auth.two_factor_user_id` and `auth.two_factor_remember` in the session and redirects to `GET /auth/two-factor-challenge`. `POST /auth/two-factor-challenge` takes `code` (TOTP) or `recovery_code`. A TOTP code accepted once is refused again for 5 minutes (cache key per user and code). A recovery code is consumed on use. Every failure calls `LoginThrottle::hit('two-factor:{userId}')`; success clears it. Only `completeLogin()` establishes the session.
+- **Login flow:** the Filament login page checks the password, then if the user has `two_factor_confirmed_at` set, stores `auth.two_factor_user_id` and `auth.two_factor_remember` in the session and redirects to `GET /auth/two-factor-challenge`. `POST /auth/two-factor-challenge` takes `code` (TOTP) or `recovery_code`. An accepted TOTP code cannot be reused. A recovery code is consumed on use. Failures count against `LoginThrottle`; success clears it. Only `completeLogin()` establishes the session.
 - **Enrolment (JSON, session-authenticated):** `POST /auth/two-factor/enrol` generates and stores a new unconfirmed secret and returns `{secret, qr_code}`; `POST /auth/two-factor/confirm` with `code` returns `{recovery_codes}` (422 `{"message":"Invalid code."}` or `"No pending 2FA enrollment."`); `DELETE /auth/two-factor` with `password` disables 2FA, clears secret and codes and deletes all of the user's API tokens (422 `"Invalid password."`); `GET /auth/two-factor/recovery-codes` returns `{recovery_codes}`; `POST` to the same URI regenerates them. Both recovery endpoints return 422 `"2FA is not confirmed."` when not enrolled.
 - **Mandatory enrolment:** the flag is the boolean column **`roles.requires_two_factor`** (migration `add_requires_two_factor_to_roles_table`, default `false`). `Magna\Auth\Http\Middleware\EnsureTwoFactorEnrolled` (alias `magna.two-factor-enrolled`) lets a user through if `two_factor_confirmed_at` is set or none of their roles has the flag. Otherwise: routes named `auth.two-factor.setup`, `auth.two-factor.setup.store`, `auth.logout` pass; JSON requests get **403** `{"message":"Two-factor authentication setup is required before continuing."}`; everything else redirects to `auth.two-factor.setup`. It is attached to the admin panel via `->authMiddleware([Authenticate::class, EnsureTwoFactorEnrolled::class])` and to the authenticated `/auth` group. The role editing UI for this flag was not located in core source; set it through the `Role` model/seed if needed (not verified further).
 - There is also alias `magna.two-factor` (`EnsureTwoFactorAuthenticated`); its behaviour was not verified for this doc.
@@ -134,8 +134,8 @@ What a plugin must do so it does not break 2FA:
 
 ### 3.3 Login throttle, checks and captcha
 
-- `Magna\Auth\LoginThrottle` (singleton): exponential backoff `base * 2^(excess failures)` capped at a maximum. Two counters per attempt, either of which locks: per identity (`id:` + sha256 of the lower-cased identifier; limit `max_attempts`) and per IP (`ip:` + sha256 of `request()->ip()`; limit `max_attempts * 4`). Keys are `login.attempts:*` / `login.lock:*` in the default cache store. Methods: `isLocked(string)`, `availableIn(string)` (seconds), `hit(string)`, `hitIp(string)` (IP scope only; used for captcha failures so an attacker cannot lock someone else's identity), `clear(string)`.
-- Config `magna.login`: `max_attempts` (env `MAGNA_LOGIN_MAX_ATTEMPTS`, 5), `base_lockout_seconds` (`MAGNA_LOGIN_BASE_LOCKOUT_SECONDS`, 30), `max_lockout_seconds` (`MAGNA_LOGIN_MAX_LOCKOUT_SECONDS`, 900). The throttle is only as good as the IP it sees: configure trusted proxies (1.4).
+- `Magna\Auth\LoginThrottle` (singleton): exponential backoff with a capped lockout, counted per identity and per IP. Methods: `isLocked(string)`, `availableIn(string)` (seconds), `hit(string)`, `hitIp(string)` (IP scope only; use for failures that should not count against an identity), `clear(string)`.
+- Config `magna.login`: `max_attempts` (env `MAGNA_LOGIN_MAX_ATTEMPTS`), `base_lockout_seconds` (`MAGNA_LOGIN_BASE_LOCKOUT_SECONDS`), `max_lockout_seconds` (`MAGNA_LOGIN_MAX_LOCKOUT_SECONDS`). The throttle is only as good as the IP it sees: configure trusted proxies (1.3).
 - Used by the Filament login page and the 2FA challenge. Inject it for any custom sign-in: check `isLocked($identifier)` before verifying, `hit()` on failure, `clear()` on success.
 - Pre-authentication checks (captcha, etc.) are plugin-registered `Magna\Contracts\LoginCheck` implementations with `RegistersLoginChecks`; the login page runs those whose `surface()` matches. Contracts and examples: [platform-services.md](platform-services.md) section "Auth: login checks and captcha".
 - Passwords: `Magna\Auth\PasswordRules::defaults()` (Laravel `Password`: min length, letters, numbers, optional symbols, optional HIBP k-anonymity check). Config `magna.password`: `min_length` (`MAGNA_PASSWORD_MIN_LENGTH`, 12), `require_symbols` (`MAGNA_PASSWORD_REQUIRE_SYMBOLS`, false), `check_compromised` (`MAGNA_PASSWORD_CHECK_COMPROMISED`, true). Use `PasswordRules::defaults()` in any plugin form that sets a password; never hand-roll `min:8`.
@@ -152,7 +152,7 @@ Credentials, key pairs and bearer tokens are documented in [api-credentials-and-
 | Scope check | `magna.api[:scope]` (`MagnaApiMiddleware`) and `magna.api.key[:scope]` (`ApiKeyMiddleware`) | scope `management` rejects delivery credentials, scope `delivery` rejects management credentials, empty scope accepts either. 403 messages: `A management-scope token is required for this endpoint.` / `A delivery-scope token is required for this endpoint.` |
 | Missing/invalid/expired token | same | 401 `Missing or invalid API token.` / `API token has expired.` |
 | Sanctum abilities | `MagnaApiMiddleware` | token must also `can($requiredScope)`, else 403 `This token's abilities do not include "{scope}".` |
-| Per-credential rate limit | `RespondsToApiClients::rateLimited()` | key `api_token:{id}`, 60-second window; exceeded -> 429 `{"message":"Too many requests."}` with `Retry-After`. Limit = token `rate_limit_per_minute`, else `magna.token_rate_limit.management` (120) or `.delivery` (1000) |
+| Per-credential rate limit | `RespondsToApiClients::rateLimited()` | per token; exceeded -> 429 `{"message":"Too many requests."}` with `Retry-After`. Limit = token `rate_limit_per_minute`, else config `magna.token_rate_limit.management` or `.delivery` |
 | Suspended user | `MagnaApiMiddleware` | 401 `This account is suspended.`; tokens are also revoked when an account is suspended |
 | Management cross-origin deny | `DenyManagementCrossOriginMiddleware`, applied to the whole `/api/v1` management route group in `AuthServiceProvider` | any `Origin` header that is not the request's own origin gets 403 `{"message":"Cross-origin requests are not permitted on the management API."}`. Delivery routes use `config/cors.php` instead and must not use this middleware |
 | Token management routes | `/api/v1/tokens` (`POST`, `GET`, `DELETE /{id}`) under `magna.api:management` | delivery tokens cannot mint tokens |
@@ -178,7 +178,7 @@ Source: `src/Magna/Install` (`routes.php`, `Http/InstallController.php`, `Instal
 | POST | `/install/database` | same | probes the connection, writes DB `.env` keys, migrates, seeds roles |
 | GET | `/install/account` | same | step 4 form (redirects to step 3 if tables/roles are missing) |
 | POST | `/install/account` | same | creates the super-admin, writes the lock |
-| GET | `/install/complete` | `web` only | success screen; 404 once more than 15 minutes have passed since install |
+| GET | `/install/complete` | `web` only | success screen; 404 shortly after install |
 
 `EnsureNotInstalled` does `abort_if(Installer::isInstalled(), 404)`. `RedirectIfNotInstalled` (in the web group) redirects every non-`/install` request to `/install` until installed. Inventory route lists filter on `/install`: unrelated routes such as `/licensing/install` are not part of the wizard.
 
@@ -198,11 +198,11 @@ Source: `src/Magna/Install` (`routes.php`, `Http/InstallController.php`, `Instal
 - Lock file: `config('magna.install.lock_path')`, default `storage/app/magna-installed.json` (JSON with `version` and `installed_at`). `Installer::isInstalled()` is true when the file exists. Env `MAGNA_INSTALLED` (`magna.installed_override`) exists for tests; do not set it in production.
 - An install record (`InstalledFootprint`) of delivered core paths is written best-effort; it feeds the updater.
 - After install every `/install*` route except `/install/complete` returns 404, and `complete` 404s after 15 minutes.
-- There is **no artisan install command** (`magna:install` is not registered) and no non-interactive env-file install. Automation must pre-write `.env`, run `php artisan migrate --force` and seed `Database\Seeders\RoleSeeder`, create the super-admin user, and write the lock file itself, or drive the wizard over HTTP.
+- There is **no artisan install command** (`magna:install` is not registered) and no non-interactive env-file install. Automation must pre-write `.env`, run `php artisan migrate --force` and seed `Database\Seeders\RoleSeeder`, create the super-admin user, and write the lock file itself, or drive the wizard over HTTP.<!-- doc-lint-ignore: magna:install -->
 
 ### 5.4 What a plugin author must know
 
-- Nothing of yours runs before install: `Installer::isInstalled()` gates plugin booting, so a fresh unzip never queries the `plugins` table. Boot code must not assume a database; anything that touches the DB in a service-provider `register()`/`boot()` must be wrapped for the DB-less case (`ForceHttpsMiddleware` and `AuthServiceProvider` both catch `Throwable` and fail open).
+- Nothing of yours runs before install: `Installer::isInstalled()` gates plugin booting, so a fresh unzip never queries the `plugins` table. Boot code must not assume a database; anything that touches the DB in a service-provider `register()`/`boot()` must be wrapped for the DB-less case.
 - Never add routes under `/install` or depend on the installer being reachable.
 - Do not read `.env` or write it from plugin code; use settings or config.
 
@@ -241,7 +241,7 @@ Guards (`BackupService::run()` throws `BackupConfigurationException`): nothing s
 | Item | Behaviour |
 |---|---|
 | `php artisan magna:backup:run` | no args/options; dispatches `RunBackupJob(BackupRun::TYPE_SCHEDULED, null)` with current settings |
-| `php artisan magna:backup:prune` | no args/options; keeps at least the newest successful run; prunes a successful run only if it is both beyond `retention_count` (min 1) **and** older than `retention_days` (min 1); deletes the primary archive then the row (a failed delete does not block row removal; the secondary copy path is not deleted by this command, not verified further) |
+| `php artisan magna:backup:prune` | no args/options; keeps at least the newest successful run; prunes a successful run only if it is both beyond `retention_count` (min 1) **and** older than `retention_days` (min 1); deletes the primary archive then the row (a failed delete does not block row removal; the secondary copy is not deleted by this command) |
 | Scheduler | registered by `BackupServiceProvider`: `magna:backup:run` every minute guarded by `BackupSchedule::isDueNow()`; `magna:backup:prune` daily. A real cron entry for `schedule:run` is required |
 | `BackupSchedule::isDueNow()` | false unless `enabled`; `custom_cron` evaluates `cron_expression` (invalid/blank = never); daily/weekly fire when the clock matches `run_at` and the last scheduled run is not the same day (daily) or at least 7 days old (weekly) |
 | `RunBackupJob` | queued, `$timeout = 1800`; takes cache lock `magna.backup.run.lock` (second concurrent run is skipped with progress `rejected`); creates the `BackupRun`, calls `BackupService::run()`, records the outcome through `BackupRunOutcomeRecorder`, sends mail to `notify_emails` and an admin-bell notification |
@@ -302,7 +302,7 @@ Events (listen with a normal Laravel listener):
 
 Maintenance window: `MaintenanceWindow::enter($secret)` runs `php artisan down --retry=15` (with `--secret` so the admin who started the update keeps access); `leave()` runs `php artisan up` and never throws (on failure it logs `run php artisan up`). Plugin code that runs during an update must tolerate maintenance mode and must not call `up`/`down` itself.
 
-Config `magna.updater.allow_unsigned_checksum` (env `MAGNA_UPDATER_ALLOW_UNSIGNED_CHECKSUM`) is true only for a literal boolean `true`; by default a core update is refused unless its checksum carries a valid signature. Never enable it on a production site that talks to the normal update hub.
+Core verifies a release before applying it; do not disable or work around that check.
 
 ---
 
@@ -312,10 +312,10 @@ Config `magna.updater.allow_unsigned_checksum` (env `MAGNA_UPDATER_ALLOW_UNSIGNE
 - Never assume the admin CSP allows inline or third-party resources: serve your JS/CSS from your own origin, never hotlink fonts/scripts/images, never call foreign origins from the browser; proxy server-side.
 - Put every authenticated plugin route behind the panel or `['web','auth','magna.two-factor-enrolled']`; never hand-roll login, TOTP or recovery codes; use `LoginThrottle` and `PasswordRules::defaults()` for custom sign-in or password forms.
 - Never read, log or serialise `two_factor_secret`, `two_factor_recovery_codes`, `BackupSettings` secrets or any `#[Secret]` setting value.
-- Add a `throttle:` middleware to every route you add that mutates auth state or accepts a credential or code; use the same shape as section 3.1.
+- Add a `throttle:` middleware to every route you add that mutates auth state or accepts a credential or code, as core does (section 3.1).
 - Protect API routes with `magna.api:<scope>` (or `magna.api.key:<scope>`); management mutations require scope `management`; delivery routes use CORS config, management routes use `DenyManagementCrossOriginMiddleware`.
 - Behind a proxy, set `TRUSTED_PROXIES` to an explicit list (avoid `*`) and list extra hostnames in `MAGNA_TRUSTED_HOSTS`; otherwise throttling and audit see the wrong IP.
-- Do not write code that depends on the installer: nothing runs pre-install, DB-less boot must not fail, and there is no `magna:install` command. Never create `/install*` routes or set `MAGNA_INSTALLED` in production.
+- Do not write code that depends on the installer: nothing runs pre-install, DB-less boot must not fail, and there is no `magna:install` command. Never create `/install*` routes or set `MAGNA_INSTALLED` in production.<!-- doc-lint-ignore: magna:install -->
 - Do not trigger or script backup restores from plugin code; grant `backup.restore` only to super-admins who need it; treat backup archives as sensitive and keep them on a private destination.
 - Keep plugin state in the database or configured disks so backups cover it; do not rely on file restore for anything outside `storage/app`.
 - During a core update expect maintenance mode; listen to `CoreUpdated` for post-update work and never call `down`/`up` yourself.

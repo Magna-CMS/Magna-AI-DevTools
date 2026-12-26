@@ -20,7 +20,7 @@ Knowledge pack: `vendor/magna-cms/devtools/docs/` (paths below are relative to i
 php artisan magna:plugin:make acme/enquiries
 ```
 
-Never hand-build the layout. Then edit `magna.json` per `plugin-development/manifest.md`: honest `compat.magna`, every permission key the code will check (`enquiries.enquiries.view`, `enquiries.enquiries.manage`), `uninstall.tables` for every table you create, `requires` only for hard dependencies.
+Never hand-build the layout. The scaffold does not create `pint.json`, `phpstan.neon.dist` or `.githooks/` — add them per `plugin-development/quality.md`, or `composer plugin-check` silently skips those gates. Then edit `magna.json` per `plugin-development/manifest.md`: honest `compat.magna`, every permission key the code will check (`enquiries.enquiries.view`, `enquiries.enquiries.manage`), `uninstall.tables` for every table you create, `requires` only for hard dependencies.
 
 ## 3. Implement
 
@@ -44,6 +44,8 @@ php artisan magna:plugin:validate acme/enquiries --json
 php artisan magna:plugin:doctor
 composer plugin-check -- acme/enquiries
 ```
+
+`validate` works without a database; `magna:plugin:doctor`, `info` and `list` query the application database and fail on a site that is not installed yet.
 
 Read the JSON report, fix every finding, rerun. Write Pest tests for every behavior (use the `magna-plugin-testing` skill).
 

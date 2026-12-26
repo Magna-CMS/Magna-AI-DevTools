@@ -1,6 +1,6 @@
 # Guardrails and Gates
 
-> Written against Magna core 1.7.x.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 Quality in Magna core is enforced by machinery that fires on its own at every chokepoint, not by memory. Two layers:
 
@@ -38,8 +38,8 @@ vendor/bin/pest tests/Feature/Architecture
 | No hand-rolled 404 | No `not found` JSON built by hand in a management controller |
 | Raw environment | `getenv(` only in `Runtime.php` and `ProcessComposerRunner.php` |
 | **Line width** | **No PHP source line over 400 characters** (one shrink-only allowlist entry remains) |
-| Core view paths | Core views live under a path a core update replaces; none sit in the app's `resources/views`, and none are referenced by the old unnamespaced name |
-| **Blade ceiling** | **No Blade view over 300 lines** (shrink-only allowlist keyed by relative path); also applied to `resources/views` |
+| Core view paths | Core views live under a path a core update replaces; none sit in the app's `resources/views`, and none are referenced by the old unnamespaced name |<!-- doc-lint-ignore: resources/views -->
+| **Blade ceiling** | **No Blade view over 300 lines** (shrink-only allowlist keyed by relative path); also applied to `resources/views` |<!-- doc-lint-ignore: resources/views -->
 | Views don't fetch | No `app(` or `::query(` in a Blade view; the two allowlisted block views have no backing class |
 
 Other architecture-folder tests:
@@ -124,7 +124,7 @@ Note for analysis: plugin analysis is only trustworthy in the **main checkout**.
 | **Commit** (`.githooks/pre-commit`, `.githooks/commit-msg`) | `git commit` | `pint --test` on staged PHP files; PHPStan on staged `src|app|database` files; subject-format check | seconds |
 | **Push** (`.githooks/pre-push`) | `git push` | `pint --test` on `src app config tests database routes bootstrap/app.php bootstrap/providers.php`; full `phpstan analyse`; `pest tests/Feature/Architecture` under the suite lock | 2–3 min |
 | **CI** (`.github/workflows/ci.yml`) | push to `main`/`Development`, every PR | see below | full |
-| **Release** (`bin/support/release-gates.php`, `release.yml`) | `php bin/build-release.php`, tag push | validate, audit, pint, phpstan, psalm taint, full serial suite | full cycle |
+| **Release** (`bin/support/release-gates.php`, `release.yml`) | `php bin/build-release.php`, tag push | local build (`release-gates.php`): validate, audit, pint, phpstan, psalm taint, full serial suite. Tag push (`release.yml`): test suite, phpstan, pint, then build | full cycle |
 
 Hooks are activated with `git config core.hooksPath .githooks` (also done by `composer install`). They find PHP via `git config hooks.php`, then `PATH`.
 

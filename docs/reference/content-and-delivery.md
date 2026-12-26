@@ -1,6 +1,7 @@
 # Content Model and Delivery
 
-> Written against Magna core 1.7.x. Source of truth: `src/Magna/Content/`, `src/Magna/Delivery/`, `src/Magna/Frontend/`, `src/Magna/Config/`, plus the SDK contracts in `magna-plugin-sdk/src/Contracts/`.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
+> Source of truth: `src/Magna/Content/`, `src/Magna/Delivery/`, `src/Magna/Frontend/`, `src/Magna/Config/`, plus the SDK contracts in `vendor/magna-cms/plugin-sdk/src/Contracts/`.
 
 Magna stores every content type in its own table (`magna_entries_{handle}`), described by a JSON schema. Writes go through `EntryManager`; reads go through the `Entry::type()` gateway (internal) or the Delivery API (external). Where docs and source disagree, source wins; known disagreements are flagged "Gotcha".
 
@@ -288,7 +289,7 @@ Gotcha: `?resolve=1` bodies include data from other entries but are tagged only 
 
 ### `DecoratesDeliveryResponse`
 
-SDK contract `Magna\Contracts\DecoratesDeliveryResponse` (`magna-plugin-sdk/src/Contracts/DecoratesDeliveryResponse.php`):
+SDK contract `Magna\Contracts\DecoratesDeliveryResponse` (`vendor/magna-cms/plugin-sdk/src/Contracts/DecoratesDeliveryResponse.php`):
 
 ```php
 public function decorateDeliveryEntry(string $contentType, string $entryId, array &$payload): void;

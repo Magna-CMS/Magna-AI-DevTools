@@ -1,10 +1,10 @@
 # Magna Docs plugin (`magna-cms/docs`)
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26), Docs plugin 1.3.4.
 
 Public surface of the first-party **Magna Docs** plugin: hierarchical documentation pages grouped in collections, a server-rendered reader at `/docs`, a JSON delivery API, translations, and portable export/import/sync. Read this before integrating with, extending, or scripting against the docs plugin. For generic plugin mechanics see [`../plugin-runtime-and-distribution.md`](../plugin-runtime-and-distribution.md) and [`../../architecture/extension-points.md`](../../architecture/extension-points.md).
 
-Source of truth: `plugins-dev/magna/docs/` (`magna.json`, `src/DocsPlugin.php`, `routes/api.php`, `routes/web.php`, `src/Transfer/*`, `src/Commands/*`), plus core `src/Magna/Plugins/PluginRouteRegistrar.php` and `src/Magna/Auth/Http/Middleware/MagnaApiMiddleware.php`.
+Source: https://github.com/Magna-CMS/Magna-Docs (`magna.json`, `src/DocsPlugin.php`, `routes/api.php`, `routes/web.php`, `src/Transfer/*`, `src/Commands/*`), plus core `src/Magna/Plugins/PluginRouteRegistrar.php` and `src/Magna/Auth/Http/Middleware/MagnaApiMiddleware.php`.
 
 ## 1. Manifest facts
 
@@ -103,7 +103,7 @@ No secret fields. Page editing and visibility are controlled by `status` and the
 
 | Command | Arguments | Options | Description |
 |---|---|---|---|
-| `magna:docs:export` | | `--output=` `--collection=` `--no-drafts` `--no-media` `--settings` | Export collections, pages, translations and media to a portable `.zip`. |
+| `magna:docs:export` | | `-o`/`--output=` `--collection=*` (repeatable) `--no-drafts` `--no-media` `--settings` | Export collections, pages, translations and media to a portable `.zip`. |
 | `magna:docs:import` | `archive` | `--conflict=` `--dry-run` `--no-media` `--settings` | Import an archive. |
 | `magna:docs:sync` | | `--source=` `--collection=` `--dry-run` | Sync canonical Markdown into the docs site. |
 
@@ -115,7 +115,7 @@ Signature: `magna:docs:sync {--source=} {--collection=sdk} {--dry-run}`. `--sour
 
 ### `magna:docs:import` / `export`
 
-`--conflict=update|skip|duplicate` (default `update`; invalid value returns failure). `duplicate` imports clashing slugs with a suffix (`intro-2`). Always run `--dry-run` first on a site with content. Settings are applied only with `--settings`. Export `--output=` is the target path; `--collection=` limits collections; `--no-drafts` skips non-published pages.
+`--conflict=update|skip|duplicate` (default `update`; invalid value returns failure). `duplicate` imports clashing slugs with a suffix (`intro-2`). Always run `--dry-run` first on a site with content. Settings are applied only with `--settings`. Export `--output=` is the target path; `--collection=` (repeatable) limits collections; `--no-drafts` skips non-published pages.
 
 ### Archive format (`Magna\Docs\Transfer\DocsArchive`)
 
@@ -130,9 +130,9 @@ Format id `magna-docs-export`, `VERSION = 1` (readers accept `<= 1`). Zip layout
 | `settings.json` | optional branding snapshot |
 | `media/<sha1>.<ext>` | content-addressed binaries |
 
-Records are keyed by **slug**, never by database id. Limits: `MAX_ENTRIES = 200000`, `MAX_UNCOMPRESSED_BYTES = 4 GiB`, batches of 200.
+Records are keyed by **slug**, never by database id. Entry count and uncompressed size are capped; rows are processed in batches.
 
-Import hardening (verified in `ArchiveReader`, `DocsArchive::isSafeEntry`, `SlugRules`, `MediaRestorer`): entry names containing `\`, NUL, `..`, `.` segments, absolute paths or drive letters are rejected; only the five fixed names and `media/[A-Za-z0-9._-]+` are accepted; slugs must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,190}$`; media is never written directly but goes through core `Magna\Media\MediaIngestor` (MIME sniffing, allowlist, SVG sanitising) from a temp name built with `basename()`. A bad entry throws `InvalidArchiveException`. No path traversal was found in this path.
+Import hardening (verified in `ArchiveReader`, `DocsArchive::isSafeEntry`, `SlugRules`, `MediaRestorer`): entry names containing `\`, NUL, `..`, `.` segments, absolute paths or drive letters are rejected; only the five fixed names and `media/[A-Za-z0-9._-]+` are accepted; slugs must match `^[A-Za-z0-9][A-Za-z0-9._-]{0,190}$`; media is never written directly but goes through core `Magna\Media\MediaIngestor` (MIME sniffing, allowlist, SVG sanitising) from a temp name built with `basename()`. A bad entry throws `InvalidArchiveException`.
 
 ## 6. HTTP routes
 
@@ -145,13 +145,13 @@ Import hardening (verified in `ArchiveReader`, `DocsArchive::isSafeEntry`, `Slug
 | GET | `/docs/search?q=` | `docs.web.search` | JSON array (max 8) of `{title, slug, excerpt, url}`; empty array when `q` is under 2 characters. |
 | GET | `/docs/sitemap.xml` | `docs.web.sitemap` | `application/xml` urlset of published pages. |
 | GET | `/docs/asset/{file}` | `docs.web.asset` | Whitelist: `docs.css`, `prism.js`, `prism-tomorrow.css`. |
-| POST | `/docs/feedback` | `docs.web.feedback` | Body `slug`, `vote` (`yes`\|`no`). Exempt from CSRF (cacheable pages), `throttle:20,1`. 422 `{ok:false}` for bad vote or non-published slug; 200 `{ok:true,count}`. Counts live in cache keys `docs:feedback:{slug}:{vote}`. |
+| POST | `/docs/feedback` | `docs.web.feedback` | Body `slug`, `vote` (`yes`\|`no`). Exempt from CSRF (cacheable pages), rate-limited. 422 `{ok:false}` for bad vote or non-published slug; 200 `{ok:true,count}`. Counts live in cache keys `docs:feedback:{slug}:{vote}`. |
 
 Rendered pages include JSON-LD `TechArticle`, canonical, and `hreflang` alternates.
 
 ### Delivery API (middleware `magna.api`)
 
-Mounted at `/api/v1/docs`. `magna.api` requires a valid bearer token (any scope when no scope argument is given) or an `X-Magna-Key` / `X-Magna-Secret` pair; missing/invalid credentials are rejected with 401, and a per-token rate limit applies. The route-file comment says "left open" but the middleware is applied, so a token is required.
+Mounted at `/api/v1/docs`. `magna.api` requires a valid bearer token (any scope when no scope argument is given) or an `X-Magna-Key` / `X-Magna-Secret` pair; missing/invalid credentials are rejected with 401, and a per-token rate limit applies. A token is therefore required (the route-file comment saying "left open" refers to there being no `can:` gate).
 
 | Method | URI | Name | Response |
 |---|---|---|---|
@@ -190,8 +190,8 @@ Navigation group: "Magna Docs".
 - Use slugs as the cross-install key; never export or hard-code database ids.
 - Validate every imported or synced slug against `^[A-Za-z0-9][A-Za-z0-9._-]{0,190}$`; never build file paths from archive fields.
 - Always `--dry-run` an import first; never import an archive of unknown origin without `--no-media` unless media ingestion is acceptable.
-- Use `status` and the `docs.pages.*` permissions for visibility and editing.
+- Control who edits and what is published with `status` and the `docs.pages.*` permissions.
 - Keep `DocsSettingsPage` first in `settingsPages()`.
 - Do not add a hard dependency on `magna-cms/seo`; keep `class_exists` guards.
-- `POST /docs/feedback` is CSRF-exempt (cacheable pages) and throttled; do not store personal data in its cache keys.
+- Keep the feedback route CSRF-exempt and throttled; do not store personal data in its cache keys.
 - Do not document or call endpoints not listed above; this plugin has no write API.

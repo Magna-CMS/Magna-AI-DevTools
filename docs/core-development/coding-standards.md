@@ -1,6 +1,6 @@
 # Coding Standards
 
-> Written against Magna core 1.7.x.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 These rules came out of an external community code review that flagged missing MVC/SRP discipline, duplicated logic and god-methods. Most are enforced by tests (see [guardrails-and-gates.md](guardrails-and-gates.md)); the rest are enforced by review. When a guard fails, **fix the code, not the test**.
 
@@ -42,7 +42,7 @@ protected function findByOrFail(Builder $query, string $column, mixed $value, st
 protected function resolveTypeOrFail(SchemaRegistry $schema, string $type): ContentType
 ```
 
-They throw `NotFoundHttpException`, which the API exception handler renders as `{"message":"{$label} not found."}` with a 404. Call sites are one line:
+They throw `NotFoundHttpException`, which the API exception handler renders as a 404: `{"message":"{$label} not found."}` for `findOrFail`/`findByOrFail`, `{"message":"Content type '{$type}' not found."}` for `resolveTypeOrFail`. Call sites are one line:
 
 ```php
 $key = $this->findOrFail(ApiKey::query(), $id, 'API key');   // id is lower-cased, ULID lookup
@@ -100,7 +100,7 @@ A new core config key goes in `src/Magna/Config/defaults/magna.php` — never on
 
 ## Static gateways: allowed, narrowly
 
-`Settings::get()` and `Entry::type()` resolve a repository/registry through the container inside a static method (as does `User::current()`). This mirrors Laravel's static-facade convention so call sites read as `SomeSettings::get()->value` or `Entry::type('article')->where(...)`.
+`Settings::get()` and `Entry::type()` resolve a repository/registry through the container inside a static method. This mirrors Laravel's static-facade convention so call sites read as `SomeSettings::get()->value` or `Entry::type('article')->where(...)`.
 
 Acceptable **only** for this narrow "typed static gateway" shape. Everywhere else, constructor-inject the dependency. Using `app()` / `resolve()` as a general substitute for injection is a defect, and the number of `app()` call sites per file is pinned and can only go down.
 
@@ -118,7 +118,7 @@ Where the framework leaves a seam, take it: Livewire injects action-method param
 - Views **render; they do not fetch.** A Blade file must not call `app()` or `Model::query()`; fetch in the page/component class and reach it as `$this->method()`.
 - No view exceeds **300 lines**; split into named partials.
 - `{!! !!}` raw output is an allowlist of named files, each with a comment saying why it is safe (sanitised richtext, registry SVG, renderer-composed child HTML). A new raw echo anywhere else fails — escape it, or argue the case in review and add the file with the reason.
-- Core's own views live under a module's `resources/views` (for the panel, `src/Magna/Admin/Resources/views`), never in the app's `resources/` — a core update replaces core-owned paths only. Reference them by namespaced view name.
+- Core's own views live under a module's `resources/views` (for the panel, `src/Magna/Admin/Resources/views`), never in the app's `resources/` — a core update replaces core-owned paths only. Reference them by namespaced view name.<!-- doc-lint-ignore: resources/views -->
 
 ## Migrations
 

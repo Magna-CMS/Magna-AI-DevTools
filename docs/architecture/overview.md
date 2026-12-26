@@ -1,6 +1,7 @@
 # Magna CMS — architecture overview
 
-> Written against Magna core 1.7.x, Plugin SDK 1.8.x. Verify versions with
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
+> Verify versions with
 > `php artisan magna:core:status` and `composer show magna-cms/plugin-sdk`.
 
 Magna is a Laravel application (Laravel 13, PHP 8.3+) with a Filament 5 admin
@@ -65,7 +66,8 @@ Magna must follow Magna's conventions, not generic Laravel/WordPress patterns.
 Themes live in `themes/{vendor}/{package}` with a `theme.json` manifest. A
 theme's `name` must equal its package directory identity. Themes are Blade
 view packs with design tokens; addons (`type: "addon"`) extend a base theme
-via `extends` and `pairsWith`. Validation: `php artisan magna:theme:check`.
+via `extends` and `pairsWith`. Validation: `php artisan magna:theme:check`
+(Pages plugin, like `magna:block:check`, `magna:theme-addon:make`, `magna:site:*`).
 See `theme-development/structure.md`.
 
 ## Where business logic goes

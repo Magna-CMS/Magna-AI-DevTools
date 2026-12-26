@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Package checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+
+      - name: Validate composer.json
+        run: composer validate --strict --no-check-lock
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Lint PHP
+        run: find src bin examples -name '*.php' -print0 2>/dev/null | xargs -0 -r -n1 php -l
+
+      - name: Check Markdown links and docs index
+        run: php bin/check-links.php
+
+      - name: Check SKILL.md frontmatter
+        run: php bin/check-skills.php
+
+      - name: Check the Boost guideline renders
+        run: php bin/check-guideline.php
+
+  doc-lint:
+    name: Doc lint (core ${{ matrix.core.label }})
+    runs-on: ubuntu-latest
+    # The default branch (Development) lags the release line, so docs verified
+    # against a release can fail there until core catches up (core issue #49):
+    # that entry is advisory, the pinned release is blocking.
+    continue-on-error: ${{ matrix.core.advisory }}
+    strategy:
+      fail-fast: false
+      matrix:
+        core:
+          - { label: v1.7.6, ref: v1.7.6, advisory: false }
+          - { label: default branch, ref: '', advisory: true }
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Magna-CMS/Magna
+          ref: ${{ matrix.core.ref }}
+          path: _ref/core
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Magna-CMS/Magna-Plugin-SDK
+          path: _ref/sdk
+
+      - uses: actions/checkout@v4
+        with:
+          repository: Magna-CMS/Magna-Pages
+          path: _ref/pages
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Lint cited paths, classes and commands
+        run: php bin/doc-lint.php _ref/core --sdk=_ref/sdk --pages=_ref/pages

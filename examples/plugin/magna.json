@@ -1,0 +1,41 @@
+{
+    "name": "acme/events",
+    "displayName": "Acme Events",
+    "description": "Event listings and registrations for Magna.",
+    "version": "1.0.0",
+    "author": "Acme",
+    "license": "MIT",
+    "compat": {
+        "magna": "^1.7",
+        "php": "^8.3"
+    },
+    "entry": "Acme\\Events\\EventsPlugin",
+    "icon": "resources/icon.svg",
+    "provides": {
+        "apiRoutes": true,
+        "adminNavigation": true
+    },
+    "permissions": [
+        "events.events.view",
+        "events.events.manage",
+        "events.registrations.view"
+    ],
+    "requires": {
+        "magna-cms/pages": ">=0.9"
+    },
+    "conflict": {
+        "acme/legacy-events": "*"
+    },
+    "uninstall": {
+        "tables": [
+            "acme_events_registrations",
+            "acme_events"
+        ],
+        "contentTypes": [
+            "event"
+        ],
+        "settingsGroups": [
+            "events"
+        ]
+    }
+}

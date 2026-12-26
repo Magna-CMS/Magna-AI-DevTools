@@ -1,6 +1,6 @@
 # HTTP API reference — conventions, Delivery, tokens, core web surface, plugin routes
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26); plugin routes against Pages 0.9.4-alpha, Forms 0.4.1, Blog 1.7.3, Docs 1.3.4, SEO 1.3.1, message-lite 1.3.0.
 
 Scope: every HTTP route Magna core registers outside the admin panel (Filament/Livewire internals are not covered), the conventions shared by all `/api/v1` endpoints, the Delivery API, the token endpoints, and a pointer table of first-party plugin routes. The **management API** (`/api/v1/manage/*`) is in [http-api-management.md](http-api-management.md). Credential types and how to create them are in [api-credentials-and-app-connections.md](api-credentials-and-app-connections.md); Delivery query semantics also appear in [content-and-delivery.md](content-and-delivery.md) §6 (this file is the route-level reference).
 
@@ -56,7 +56,7 @@ Errors are JSON. Two shapes exist:
 ### Rate limits
 
 - Enforced in `RespondsToApiClients::rateLimited()` per credential: key `api_token:{id}` or `api_key:{id}`, window 60 s, via `RateLimiter`.
-- Limit = the credential's `rate_limit_per_minute`, else defaults `magna.token_rate_limit.delivery` = **1000**, `.management` = **120** (env `MAGNA_TOKEN_RATE_LIMIT_DELIVERY` / `_MANAGEMENT`).
+- Limit = the credential's `rate_limit_per_minute`, else **1000** (delivery) / **120** (management). For bearer tokens these defaults come from `magna.token_rate_limit.delivery` / `.management` (env `MAGNA_TOKEN_RATE_LIMIT_DELIVERY` / `_MANAGEMENT`); API-key pairs use the fixed values and ignore that config.
 - **No `X-RateLimit-*` headers are emitted.** The only signal is the 429 response with `Retry-After`. Do not write clients that read `X-RateLimit-Remaining`.
 - Plugin/web routes use Laravel `throttle:N,1` (per-IP by default); see the tables below.
 
@@ -75,7 +75,7 @@ Delivery cursor: opaque URL-safe base64. Sorting by `id` encodes the bare entry 
 
 ### Caching headers and conditional requests (Delivery only)
 
-Successful Delivery responses carry:
+Successful Delivery content responses (`/content/*`, previews included) carry:
 
 | Header | Value |
 |---|---|
@@ -84,7 +84,7 @@ Successful Delivery responses carry:
 | `Surrogate-Key` | space-separated tags, e.g. `type:article entry:<id> media:<id> locale:fr` |
 | `X-Cache` | `HIT` (served from body cache) or `MISS` |
 
-Send `If-None-Match: <etag>` → **304** with empty body and the `ETag` header when the stored ETag for that exact request still matches (comparison is an exact string match, a single value; weak validators/lists are not parsed). ETag and body-cache keys include the request path, the sorted query string and a hash of the caller's token abilities, so delivery and (ability-different) callers never share entries. Body cache TTL 300 s + 600 s grace copy; invalidated per content type on entry publish/update/delete/unpublish and globally on media create/delete. Preview requests (`preview=1` + token) bypass the body cache. Management responses are not cached or ETagged.
+Send `If-None-Match: <etag>` → **304** with empty body and the `ETag` header when the stored ETag for that exact request still matches (comparison is an exact string match, a single value; weak validators/lists are not parsed). ETag and body-cache keys include the request path, the sorted query string and a hash of the caller's token abilities, so delivery and (ability-different) callers never share entries. Body cache TTL 300 s, plus a 600 s grace copy served only while another request holds the rebuild lock (invalidation does not flush the grace copy); invalidated per content type on entry publish/update/delete/unpublish and globally on media create/delete. Preview requests (`preview=1` + token) bypass the body cache. Management responses are not cached or ETagged.
 
 ### CORS
 
@@ -181,7 +181,7 @@ No permission/Gate is checked: any management-scope user can mint and list their
 |---|---|
 | `name` | required, string, max 255 |
 | `scope` | required, `in:delivery,management` |
-| `rate_limit_per_minute` | nullable, integer, 1–10000 (null/0 → role default 1000/120) |
+| `rate_limit_per_minute` | nullable, integer, 1–10000 (omitted/null → scope default 1000/120) |
 
 Expiry is **forced** by scope, not requested: `magna.token_expiry.management` (default 30 days, env `MAGNA_TOKEN_EXPIRY_MANAGEMENT`) / `.delivery` (default 365, `MAGNA_TOKEN_EXPIRY_DELIVERY`). Response `201`:
 
@@ -195,7 +195,7 @@ The plaintext `token` is shown **once**; only a hash is stored. Creation and rev
 
 ## 4. Core web (non-API) HTTP surface
 
-Registered by core providers; "auth" = session `auth` middleware. `throttle:N,1` = N requests per minute (Laravel default per-IP/user key). Admin panel (Filament) routes and Livewire endpoints are omitted. The full generated route list: `php bin/render-table.php <inventory.json> routes --origin=core` (note: the tool's Middleware column currently drops leading characters, so read middleware from the tables below or the route files).
+Registered by core providers; "auth" = session `auth` middleware. `throttle:N,1` = N requests per minute (Laravel default per-IP/user key). Admin panel (Filament) routes and Livewire endpoints are omitted. The full generated route list: `php bin/render-table.php <inventory.json> routes --origin=core` (run it from the devtools repo; `php bin/inventory.php <core>` produces the inventory).
 
 ### Auth (`/auth/*`, `src/Magna/Auth/routes/web.php`)
 
@@ -237,19 +237,11 @@ Sign-in itself is the admin panel's login page (`AdminPanelProvider::loginRoute(
 
 ### Install (`/install/*`, `src/Magna/Install/routes.php`)
 
-All under `web`, `EnsureNotInstalled` (404/redirect once installed), `throttle:30,1`: `GET /install`, `GET|POST /install/site`, `GET|POST /install/database`, `GET|POST /install/account`; plus `GET /install/complete` (web only; success page, 404 after 15 minutes post-install, redirects to `/install` if not installed). Behaviour and hardening: see `security-and-operations.md` (another reference doc in this set). Integrators never call these.
+All under `web`, `EnsureNotInstalled` (404 once installed), `throttle:30,1`: `GET /install`, `GET|POST /install/site`, `GET|POST /install/database`, `GET|POST /install/account`; plus `GET /install/complete` (web only; success page, 404 after 15 minutes post-install, redirects to `/install` if not installed). Behaviour and hardening: see `security-and-operations.md` (another reference doc in this set). Integrators never call these.
 
-### Licensing and Account Centre (admin-only form posts)
+### Licensing and Account Centre (admin-only)
 
-| Method + URI | Name | Auth |
-|---|---|---|
-| `POST /licensing/redeem` · `/licensing/start-trial` · `/licensing/install` · `/licensing/update` · `/licensing/verify` | `licensing.{redeem,start-trial,install,update,verify}` | auth + `Gate licensing.manage` in each action |
-| `GET /licensing/invoice/{invoice}` (numeric) | `licensing.invoice` | auth + `licensing.manage` |
-| `GET /account-centre/connect/{provider}` (`google`, `github`, `microsoft` only; else 404) | `account-centre.connect` | auth + `settings.manage` |
-| `GET /account-centre/callback` | `account-centre.callback` | auth + `settings.manage` |
-| `POST /account-centre/disconnect` | `account-centre.disconnect` | auth + `settings.manage` |
-
-These are UI-driven redirects/posts for the site's own connection to the Magna hub; plugins and apps must not call them. Payloads are intentionally not documented.
+Core also registers session-authenticated admin routes under `/licensing/*` and `/account-centre/*` for the panel's licence and account screens. They are UI-only; plugins and apps must not call them.
 
 ### Preview
 
@@ -272,7 +264,7 @@ Admin/Filament pages and builder internals are skipped. Plugin routes registered
 | `POST /_blog/comments/{post}`, `GET /_blog/comments/{post}/sign-in` | web; POST `throttle:10,1` | server-rendered public comment form |
 | `GET /blog/feed.xml` | none | RSS feed |
 
-(`magna.api` without a scope accepts management tokens too, despite a route-file comment saying delivery-scope.) Editor helpers `/blog/editor/*` are admin-only (`auth`).
+(Plain `magna.api` has no scope check, so management credentials are accepted too.) Editor helpers `/blog/editor/*` are admin-only (`auth`).
 
 ### docs — [first-party-plugins/docs.md](first-party-plugins/docs.md)
 
@@ -282,16 +274,9 @@ Admin/Filament pages and builder internals are skipped. Plugin routes registered
 | `GET /docs`, `/docs/{slug}`, `/docs/search`, `/docs/sitemap.xml`, `/docs/asset/{file}` | none | public docs site |
 | `POST /docs/feedback` | `throttle:20,1` | page feedback |
 
-### defence — [first-party-plugins/defence.md](first-party-plugins/defence.md)
+### defence
 
-| Route | Auth / throttle | Purpose |
-|---|---|---|
-| `GET /api/v1/defence/captcha/config` | `throttle:60,1`, no auth | public captcha site key for a surface |
-| `GET`/`POST /defence/challenge` | web | block-challenge page and solve |
-| `GET /defence/canary/{token}` | none | canary-token hit recorder |
-| `GET /.well-known/security.txt` | none | plugin-generated security.txt |
-| `GET /defence/console/{delta,hour-events,export}` | auth, `can:defence.reports`, `throttle:30,1` | dashboard data/export |
-| configured honeypot paths | none | trap routes (registered at boot from settings) |
+The non-public `defence` plugin adds routes of its own; they are not documented here.
 
 ### message-lite — [first-party-plugins/message-lite.md](first-party-plugins/message-lite.md)
 
@@ -373,5 +358,5 @@ curl -s 'https://example.com/api/v1/content/article' \
 - Do not expect `/openapi.json` to describe `/manage/*`, `/tokens` or plugin routes; read the reference docs instead.
 - When a plugin adds a public API route, declare scope explicitly (`magna.api:delivery` or `:management`) and a `throttle:`; plain `magna.api` accepts any token.
 - Treat preview tokens as non-revocable bearer secrets: mint on demand, short TTL, never log or cache them (preview responses bypass the body cache for this reason).
-- Generate media URLs with `MediaUrlResolver`; never hand-build `/_media/…` links (signed URLs are tamper-checked).
+- Generate media URLs with `MediaUrlResolver`; never hand-build `/_media/…` links (signed URLs cannot be edited).
 - Never put credentials, tokens or preview tokens in query strings you log or share (preview tokens are the unavoidable exception: pass them only server-to-server).

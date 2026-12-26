@@ -1,6 +1,6 @@
 # Frontend forms and localisation
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26), Forms 0.4.1, Blog 1.7.3, Docs 1.3.4, Pages 0.9.4-alpha.
 
 How a public (guest-facing) form survives the page cache, how a plugin handles the POST, and how translation strings and locales work for admin, frontend and delivery API. Content-row translation (`translation_group`, `createTranslation`) is in [content-and-delivery.md](content-and-delivery.md) section 5 and is not repeated here. Captcha contracts are in [platform-services.md](platform-services.md) ("Auth: login checks and captcha").
 
@@ -46,7 +46,7 @@ Themes normally do not hand-write form markup; they place the first-party form b
 ### Plugin author: handling the POST
 Rules taken from the first-party `forms` and `blog` plugins:
 1. Put the route in `routes/web.php` (mounted at the application root under the `web` group by `PluginRouteRegistrar`; there is no automatic plugin prefix, pick a prefix no permalink can produce, e.g. blog uses `/_blog/{post}`). Plugin web routes cannot be un-shadowed; core only logs collisions.
-2. Add `throttle:N,M` middleware (forms: `throttle:10,1`, blog comments: `throttle:10,1`). Per-IP rate limiting is the only mandatory brake; captcha validation runs before service-level throttles.
+2. Add `throttle:` middleware to every public POST route (the first-party form and blog comment routes do). Per-IP rate limiting is the baseline brake.
 3. Keep the controller thin; decide spam/validation/storage in a handler class.
 4. Return JSON when `$request->expectsJson()` (200 on ok, 422 on validation failure), otherwise `back()->withInput()->withErrors(...)` / `back()->with(...)`.
 5. Spam traps stay silent: a honeypot hit or too-fast post returns the same success response and stores nothing.
@@ -59,7 +59,7 @@ final class SignedFormTimestamp {
     public static function passes(mixed $stamp, string $purpose, int $minSeconds): bool;
 }
 ```
-- Stamp = `{now()->getTimestamp()}.{hash_hmac('sha256', "$purpose:$ts", config('app.key'))}`; compared with `hash_equals`; the timestamp part must be digits, at most 12 characters.
+- The stamp is signed by core; treat its format as opaque.
 - `$purpose` scopes the stamp: a stamp issued for `magna-forms` fails for `blog-comments`. Use a unique purpose string per form (`vendor-feature`).
 - `passes()` is true only if the signature is valid and `now - issuedAt >= $minSeconds`. A cached page keeps its stamp for as long as it is cached. Treat it as a timing hint, not an authentication factor.
 - Uses the app clock (`now()`), so tests can freeze time.
@@ -75,9 +75,9 @@ $rules['captcha_token'] = ['nullable', 'string', new Captcha('acme.feature.form'
 ### First-party `forms` plugin: submission flow (integration level)
 - Manifest `magna-cms/forms`, permissions `forms.manage`, `forms.submissions`; tables `forms_forms`, `forms_submissions`. Admin pages: forms index and submissions (settings pages).
 - Contributes one block, handle `form` (fields `heading`, `form` = select of form handles via `FormOptions`). The block view `resources/views/blocks/form.blade.php` is also registered on the shared `magna::` view namespace so the theme -> `magna` block-view chain finds it. A deleted form renders nothing.
-- Public route: `POST /forms/{handle}`, name `forms.submit`, `throttle:10,1`, controller `Magna\Forms\Http\Controllers\FormSubmissionController@store`. Unknown handle -> 404.
-- Posted fields: `_token`, `_ts`, honeypot `website_url` (`FormSubmissionHandler::HONEYPOT`, must stay empty), and `fields[<handle>]` values. Stamp purpose `magna-forms`, minimum 2 seconds (`MIN_SECONDS`).
-- `FormSubmissionHandler::handle(Form, Request): array{ok, errors, message}`: automated -> silent success; else validate with rules derived from the form definition (`FormFields::rules`); if `store_submissions`, create a `Submission` (`data`, `ip_hash` = `Submission::hashIp($ip)`); then email each valid address in `notify_emails` via `Mail::to()->send(new SubmissionMail(...))` synchronously. A mail failure is reported (`report($e)`), never shown to the visitor. See [mail-and-notifications.md](mail-and-notifications.md).
+- Public route: `POST /forms/{handle}`, name `forms.submit`, throttled, controller `Magna\Forms\Http\Controllers\FormSubmissionController@store`. Unknown handle -> 404.
+- Posted fields: `_token`, `_ts`, a honeypot input the block view renders (must stay empty), `fields[<handle>]` values, and `cf-turnstile-response` when captcha is on for the surface.
+- `FormSubmissionHandler::handle(Form, Request): array{ok, errors, message}`: automated -> silent success; else validate with rules derived from the form definition (`FormFields::rules`), then the captcha rule; if `store_submissions`, create a `Submission` (`data`, `ip_hash` = `Submission::hashIp($ip)`); then email each valid address in `notify_emails` via `Mail::to()->send(new SubmissionMail(...))` synchronously. A mail failure is reported (`report($e)`), never shown to the visitor. See [mail-and-notifications.md](mail-and-notifications.md).
 - On success a non-JSON post flashes `magna_form_sent.<handle>` which the block view shows instead of the form.
 - Forms travel in site kits (`FormsSection` via `RegistersSiteKitSections`).
 
@@ -97,7 +97,7 @@ $rules['captcha_token'] = ['nullable', 'string', new Captcha('acme.feature.form'
 |---|---|---|
 | `available_locales` | `['en']` | every supported locale code. `EntryLocales::resolve()` throws `ValidationException` (key `locale`) for a non-empty locale not in this list. |
 | `fallback_locale` | `'en'` | locale served at bare (unprefixed) URLs and tried second in delivery fallback |
-| `rtl_locales` | `[]` | stored and edited; **no consumer found** in core, first-party plugins or `themes/magna` (docblock says the admin panel and Pages renderer use it; not verified in code). A theme must set `dir` itself. |
+| `rtl_locales` | `[]` | stored and edited; **no consumer found** in core or the public first-party plugins (docblock says the admin panel and Pages renderer use it; not verified in code). A theme must set `dir` itself. |
 
 `GeneralSettings::default_locale` (default `'en'`) is a separate property (the delivery chain's third step).
 
@@ -115,14 +115,14 @@ Use `Magna\Frontend\LocaleUrls` (`split`, `effective`, `urlFor`, `fallback`, `av
 `php artisan magna:content:add-translation-groups` (no options): adds and backfills the `translation_group` column on content-type tables created before it existed. Idempotent; run once on old installs. `EntryLocales::hasTranslationGroupColumn()` falls back to the legacy "same first slug field" identity until then.
 
 ### Translation strings (`__()`)
-- **Core ships no `lang/` files** (the repo `lang/` contains only `vendor/`). Core Filament admin and notification strings are plain English literals, not translation keys. `__()` is used in only a handful of places (the captcha rule message, forgot-password status `passwords.sent`, `partials/pagination.blade.php` with the English-text keys `Page navigation`, `Newer`, `Older`, `Page :page of :last`). Missing key -> the key itself is shown, so those English-text keys are safe.
+- **Core ships no `lang/` files** (the repo `lang/` contains only `vendor/`). Core Filament admin and notification strings are plain English literals, not translation keys. `__()` is used in only a handful of places (the captcha rule message, sign-in and two-factor error messages, forgot-password status `passwords.sent`, `partials/pagination.blade.php` with the English-text keys `Page navigation`, `Newer`, `Older`, `Page :page of :last`). Missing key -> the key itself is shown, so those English-text keys are safe.
 - **Plugins** ship `lang/<locale>/<file>.php` and register a namespace in `boot()`. There is no SDK helper and no manifest field; the SDK base class deliberately leaves it to a container call:
 ```php
 $this->app->make('translator')->addNamespace('acme', $this->basePath.'/lang');
 ```
-Then `__('acme::file.key', $replace, $locale)`. `blog` registers namespace `blog` from `lang/` (files `builder`, `enums`, `resources`, `settings`, `frontend`; extra `frontend.php` for `hi`, `kn`, `ml`, `ta`); `docs` registers `docs` from `resources/lang/` (nine locales). Keys are dotted file-relative (`blog::enums.post_status.draft`), enum labels resolve via `__()` in the enum.
+Then `__('acme::file.key', $replace, $locale)`. `blog` registers namespace `blog` from `lang/` (files `builder`, `enums`, `resources`, `settings`, `frontend`; extra `frontend.php` for `hi`, `kn`, `ml`, `ta`); the `docs` plugin registers `docs` from `resources/lang/` (nine locales). Keys are dotted file-relative (`blog::enums.post_status.draft`), enum labels resolve via `__()` in the enum.
 - Public-page strings that must follow the URL locale pass the locale explicitly (blog: `__('blog::frontend.breadcrumbs.home', [], $locale)`), because bare paths do not set the app locale.
-- **Themes** ship no translation files (none under `themes/magna`); theme text is authored in block/page content per locale or hard-coded in views.
+- **Themes** have no translation-file convention; theme text is authored in block/page content per locale or hard-coded in views.
 - JSON translation files (`lang/<locale>.json`) are standard Laravel and would work for the application lang path; none are shipped and this is not verified for plugins.
 
 ## Rules for agents

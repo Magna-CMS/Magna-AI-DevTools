@@ -1,6 +1,6 @@
 # Plugin structure
 
-> Written against Magna core 1.7.x, Plugin SDK 1.8.x.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 Scaffold — never hand-create the layout:
 
@@ -19,10 +19,17 @@ plugins-dev/acme/blog/
 │   ├── BlogPlugin.php     # entry class extending Magna\Plugins\Plugin
 │   └── ...                # models, services, Filament resources, controllers
 ├── database/migrations/
-├── resources/views/
-├── routes/
-└── tests/
+├── routes/api.php
+├── tests/
+├── README.md
+├── phpunit.xml.dist
+└── .gitignore
 ```
+
+No `resources/views/` is scaffolded — add it yourself if the plugin has views.
+Neither are `database/factories/` or the quality kit (`pint.json`,
+`phpstan.neon.dist`, `.githooks/`; see `quality.md`). The scaffold also adds a
+`path` repository to the app's root `composer.json`.
 
 ## Rules
 
@@ -40,7 +47,9 @@ plugins-dev/acme/blog/
   enabled-checks.
 - Tables, permission keys, settings keys, site-kit section keys: prefix with
   the plugin's short name (`blog_posts`, `blog.posts.view`, `blog:categories`)
-  to avoid cross-plugin collisions — `magna:plugin:validate` checks for them.
+  to avoid cross-plugin collisions (convention). `magna:plugin:validate` checks
+  core compatibility and the dependency graph, and only warns on duplicate
+  permission keys; manifest schema validity is applied at discovery.
 
 ## Development loop
 

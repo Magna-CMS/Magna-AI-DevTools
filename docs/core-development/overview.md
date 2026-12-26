@@ -1,6 +1,6 @@
 # Core Development Overview
 
-> Written against Magna core 1.7.x.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26).
 
 This section is for contributors (and their AI coding agents) changing **Magna core** — the repository at `github.com/Magna-CMS/Magna`. If you are building a plugin or theme, you do not need any of this; use the plugin and theme guides instead.
 
@@ -17,7 +17,7 @@ routes/           skeleton routes; module routes live inside their module
 resources/        skeleton assets only — core views do NOT live here
 tests/            Pest suite (Unit, Feature, Architecture guardrails)
 bin/              release tooling and CI helpers (PHP scripts)
-docs/             contributor and spec documents
+docs/             maintainer documents; gitignored (not in the public repo)
 themes/           first-party design work; gitignored
 plugins-dev/      local plugin development; gitignored
 benchmarks/       k6 performance harness
@@ -27,7 +27,7 @@ benchmarks/       k6 performance harness
 
 ### `src/Magna` modules
 
-Code is organised by **domain module**, not technical layer. Each module owns its controllers, models, services, views, routes and migrations for one bounded concern, and registers itself through a service provider wired from `MagnaServiceProvider`. Prefer adding a module over widening one.
+Code is organised by **domain module**, not technical layer. Each module owns its controllers, models, services, views and routes for one bounded concern (migrations live in the root `database/migrations/`), and registers itself through a service provider wired from `MagnaServiceProvider`. Prefer adding a module over widening one.
 
 | Module | Responsibility |
 |---|---|
@@ -60,7 +60,7 @@ Code is organised by **domain module**, not technical layer. Each module owns it
 | `Users` | `Magna\Users\User` and user management |
 | `Webhooks` | Webhook dispatch, delivery, jobs |
 
-Models live **inside their module** (`Magna\Users\User`, `Magna\Content\Models\Entry`), never in `app/Models`. Primary keys are ULIDs (`HasUlids`, `foreignUlid()->constrained()` with an explicit `onDelete`). Content history is kept in `Revision`, not soft deletes.
+Models live **inside their module** (`Magna\Users\User`, `Magna\Content\Entry`), never in `app/Models`.<!-- doc-lint-ignore: app/Models --> Primary keys are ULIDs (`HasUlids`, `foreignUlid()->constrained()` with an explicit `onDelete`). Content history is kept in `Revision`, not soft deletes.
 
 ### Plugin contracts live in the SDK
 

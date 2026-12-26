@@ -1,10 +1,10 @@
 # Magna Blog (`magna-cms/blog`)
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26), Blog plugin 1.7.3.
 
 Blog authoring (posts, nested categories, tags, series, comments, reactions, revisions, scheduling), a token-protected delivery API for headless frontends, and — when [Magna Pages](pages.md) is installed — public post/archive pages. Namespace `MagnaCms\Blog` (note: not `Magna\`). Full user docs ship in the plugin's `docs/01..12-*.md` and README; this file is the integration surface only.
 
-Source of truth: `plugins-dev/magna/blog/` (`src/BlogPlugin.php`, `routes/api.php`, `routes/web.php`, `config/blog.php`, `src/Settings/BlogSettings.php`, `src/Observers/PostObserver.php`, `src/Webhooks/BlogWebhookDispatcher.php`, `src/Support/*`, `src/Frontend/*`, `src/Blocks/*`). Related: [content-and-delivery.md](../content-and-delivery.md), [blocks-builder-themes.md](../blocks-builder-themes.md), [platform-services.md](../platform-services.md).
+Source: https://github.com/Magna-CMS/Blog (`src/BlogPlugin.php`, `routes/api.php`, `routes/web.php`, `config/blog.php`, `src/Settings/BlogSettings.php`, `src/Observers/PostObserver.php`, `src/Webhooks/BlogWebhookDispatcher.php`, `src/Support/*`, `src/Frontend/*`, `src/Blocks/*`). Related: [content-and-delivery.md](../content-and-delivery.md), [blocks-builder-themes.md](../blocks-builder-themes.md), [platform-services.md](../platform-services.md).
 
 ## 1. Manifest facts
 
@@ -45,14 +45,14 @@ Source of truth: `plugins-dev/magna/blog/` (`src/BlogPlugin.php`, `routes/api.ph
 
 | Point | Detail |
 |---|---|
-| Block `blog-posts` (category `blog`) | fields `heading` text, `feed` select (`latest`/`featured`, default `latest`), `limit` number (6), `pagination` select (`none`/`pages`); with `pages`, `?page=N` (≤100) and core `magna-pagination` |
+| Block `blog-posts` (category `blog`) | fields `heading` text, `feed` select (`latest`/`featured`, default `latest`), `limit` number (default 6, capped at 50), `pagination` select (`none`/`pages`); with `pages`, `?page=N` (≤100) and core `magna-pagination` |
 | Block `blog-faq` ("Styled FAQ") | `items` repeater (`question`, `answer`), `template` select (from `BlockSchema::FAQ_TEMPLATES`), `open_first`, `schema` (FAQ structured data yes/no) |
 | Data sources | `blog.posts` ("Blog — latest posts"), `blog.featured`; implement `fetch`, `fetchPage`, `cacheTags` (tag `blog:posts`), `nextChangeAt`; usable in the Pages Loop block |
 | Frontend page names | `blog.archive`, `blog.archive.category`, `blog.archive.tag`, `blog.archive.author`, `blog.post` (path = permalink pattern, default `/blog/{slug}`; tokens `{slug}` required, `{year}`, `{month}`, `{day}`, `{category}`) |
 | `MetaRegistry` (container singleton) | `define(string $key, string $label, MetaType $type = MetaType::String, bool $public = false)`; `all()`, `has()`, `get()`, `publicKeys()`. Other plugins resolve it to declare custom post meta; last definition wins; only `public` keys (also via setting `public_meta`) appear in the API |
 | Editor.js tools (JS) | `window.magnaBlog.registerTool('name', { class, inlineToolbar })` before an editor mounts; allowlists (block types, templates, languages) live in PHP (`Editor\BlockSchema`) and are shared by `EditorJsSanitizer` and `BlockRenderer`. Checklist: plugin `docs/07-blog-adding-a-block.md` |
 | Config | `blog.editor.tools` (tool order), `blog.reactions.types` (empty disables reactions, endpoint 404s) |
-| Webhooks | payload keys `post_id, slug, status, title` for published/updated; `post_id, slug` for deleted. Autosaves fire nothing |
+| Webhooks | payload keys `post_id, slug, status, title` for published/updated; `post_id, slug` for deleted (the dispatcher adds `event`, `timestamp`). Autosaves fire nothing |
 | Events fired | `PublicUrlsMoved::dispatch($moves, 'magna-cms/blog')` (permalink pattern change; feeds Pages redirects), `SubjectChanged(url, 'magna-cms/blog')` (SEO) |
 | Cache events | `PurgePublicBlogCache` dispatches `Magna\Frontend\Events\PublicContentChanged::tagged([...], 'magna-cms/blog')` with tags `blog:post:{id}` and `blog:posts` (`PostsSource::CACHE_TAG`); Pages purges its guest cache on it. Plugins that render blog data should tag their cached output with the same tags |
 | Captcha surface | key `blog.comments` (constant `CommentSubmissionHandler::CAPTCHA_SURFACE`); enforced on the Web channel via core's `Captcha` rule when a captcha plugin enables it |
@@ -91,7 +91,7 @@ Class `MagnaCms\Blog\Settings\BlogSettings`, group `blog` (edited at Blog → Se
 | `comment_moderation` | string | `'pending'` | `pending` or `auto` |
 | `comments_close_after_days` | int | 0 | 0 = never |
 
-Env/config (`config/blog.php`): `BLOG_COMMENT_HONEYPOT` (default field `website`), `BLOG_COMMENT_MIN_SECONDS` (2; 0 disables timing), `BLOG_COMMENT_SPAM_DRIVER` (`honeypot`|`akismet`), `AKISMET_KEY`, `AKISMET_SITE`, `BLOG_DEFAULT_LOCALE`.
+Env/config (`config/blog.php`): `BLOG_COMMENT_HONEYPOT`, `BLOG_COMMENT_MIN_SECONDS`, `BLOG_COMMENT_SPAM_DRIVER` (`honeypot`|`akismet`), `AKISMET_KEY`, `AKISMET_SITE`, `BLOG_DEFAULT_LOCALE`.
 
 ## 5. CLI and schedule
 
@@ -108,7 +108,7 @@ Requires the Laravel scheduler running.
 
 ## 6. HTTP routes
 
-Delivery API: prefix `/api/v1/blog`, middleware `magna.api` (delivery bearer token, per-token limit). Only published, public posts.
+Delivery API: prefix `/api/v1/blog`, middleware `magna.api` (API token; no scope is required by the routes, use a delivery token; per-token limit). Only published, public posts.
 
 | Method | URI | Name | Extra middleware |
 |---|---|---|---|
@@ -117,13 +117,13 @@ Delivery API: prefix `/api/v1/blog`, middleware `magna.api` (delivery bearer tok
 | GET | `/api/v1/blog/categories` | `blog.categories.index` | — |
 | GET | `/api/v1/blog/tags` | `blog.tags.index` | — |
 | GET | `/api/v1/blog/posts/{slug}/comments` | `blog.comments.index` | — |
-| GET | `/api/v1/blog/posts/{slug}/comments/stamp` | `blog.comments.stamp` | `throttle:60,1` |
-| POST | `/api/v1/blog/posts/{slug}/comments` | `blog.comments.store` | `throttle:20,1` |
-| POST | `/api/v1/blog/posts/{slug}/reactions` | `blog.reactions.store` | `throttle:60,1` |
+| GET | `/api/v1/blog/posts/{slug}/comments/stamp` | `blog.comments.stamp` | rate-limited |
+| POST | `/api/v1/blog/posts/{slug}/comments` | `blog.comments.store` | rate-limited |
+| POST | `/api/v1/blog/posts/{slug}/reactions` | `blog.reactions.store` | rate-limited |
 
-`GET posts` query params (`PostIndexRequest`): `search` (≤120), `category`, `tag`, `series`, `locale`, `author`, `year` (1970–2100; required with `month`), `month` (1–12), `featured` (bool), `sort` ∈ `-published_at` (default), `published_at`, `title`, `-title`, `-views`, `views`; `per_page` 1–100. Comment POST body: `body` (≤5000), `parent_id`, `_ts`, honeypot field (default `website`), `author_name` + `author_email` (required for guests), deprecated `form_started_at`. Send `_ts` from `GET .../comments/stamp` with the comment. Reaction POST toggles a type from `blog.reactions.types`; visitors are fingerprinted (non-reversible).
+`GET posts` query params (`PostIndexRequest`): `search` (≤120), `category`, `tag`, `series`, `locale`, `author`, `year` (1970–2100; required with `month`), `month` (1–12), `featured` (bool), `sort` ∈ `-published_at` (default), `published_at`, `title`, `-title`, `-views`, `views`; `per_page` 1–100. Comment POST body: `body` (≤5000), `parent_id`, `_ts` (signed stamp from the `stamp` route; send it), honeypot field (default `website`), `author_name` + `author_email` (required for guests). Reaction POST toggles a type from `blog.reactions.types`; visitors are fingerprinted (non-reversible).
 
-Web routes: `POST /_blog/comments/{post}` (`blog.public-comments.store`, web group, `throttle:10,1`, `{post}` numeric), `GET /_blog/comments/{post}/sign-in` (`blog.public-comments.sign-in`), `GET /blog/feed.xml` (`blog.feed`, public). Authenticated editor helpers (`web` + `auth`, then `blog.posts.create` or `.edit` check): `GET /blog/editor/link-preview`, `GET /blog/editor/rss` (both via SSRF-guarded `SafeHttpFetcher`), `POST /blog/editor/attaches` (file ≤10 MB, via `MediaIngestor`), `GET /blog/editor/preview/{post}` (`can('view', $post)`). Public pages (`blog.post`, archives) exist only through Pages.
+Web routes: `POST /_blog/comments/{post}` (`blog.public-comments.store`, web group, rate-limited, `{post}` numeric), `GET /_blog/comments/{post}/sign-in` (`blog.public-comments.sign-in`), `GET /blog/feed.xml` (`blog.feed`, public). Authenticated editor helpers (`web` + `auth`, then `blog.posts.create` or `.edit` check): `GET /blog/editor/link-preview`, `GET /blog/editor/rss` (both via SSRF-guarded `SafeHttpFetcher`), `POST /blog/editor/attaches` (file ≤10 MB, via `MediaIngestor`), `GET /blog/editor/preview/{post}` (`can('view', $post)`). Public pages (`blog.post`, archives) exist only through Pages.
 
 ## 7. Admin pages / resources
 

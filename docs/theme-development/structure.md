@@ -1,7 +1,8 @@
 # Theme structure
 
-> Written against Magna core 1.7.x (`Magna\Themes\ThemeManifest`). Validate
-> with `php artisan magna:theme:check`.
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0, Pages plugin 0.9.4-alpha (2026-12-26).
+> Manifest class: `Magna\Themes\ThemeManifest`. Validate
+> with `php artisan magna:theme:check` (Pages plugin).
 
 Themes live in `themes/{vendor}/{package}/` with a `theme.json` manifest.
 
@@ -15,7 +16,7 @@ Themes live in `themes/{vendor}/{package}/` with a `theme.json` manifest.
     "version": "1.0.0",
     "author": "Acme",
     "license": "MIT",
-    "compat": { "magna": "^1.7" },
+    "compat": { "magna": "^1.7.6" },
     "screenshot": "screenshot.png",
     "tags": ["business", "corporate"]
 }
@@ -67,7 +68,8 @@ against core's `ThemeAudit` interface. Full rule list:
 ## Assets
 
 Reference assets with `magna_theme_asset()`, not hardcoded `/themes/...`
-paths — the asset route handles versioning and cache busting. The route
+paths — the asset route handles versioning and cache busting. The helper needs
+core >= 1.7.6 (hence `compat.magna` `^1.7.6`). The route
 serves a closed whitelist of file extensions; an asset type outside it 404s
 (see `reference/blocks-builder-themes.md`).
 Keep CSS in asset files, not inline style blocks, so pages stay cacheable.

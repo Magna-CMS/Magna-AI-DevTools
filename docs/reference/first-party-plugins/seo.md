@@ -1,10 +1,10 @@
 # Magna SEO plugin (`magna-cms/seo`)
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26), SEO plugin 1.3.1.
 
 Public surface of the first-party **Magna SEO** plugin: titles, descriptions, canonicals, robots, Open Graph / Twitter, JSON-LD, XML sitemaps, `llms.txt`, redirects and 404 log, on-page analysis and a site scan. Read this before making your content plugin SEO-aware, adding checks, or integrating a frontend. Generic plugin mechanics: [`../plugin-runtime-and-distribution.md`](../plugin-runtime-and-distribution.md); extension-point catalogue: [`../../architecture/extension-points.md`](../../architecture/extension-points.md).
 
-Source of truth: `plugins-dev/magna/seo/` (`magna.json`, `src/SeoPlugin.php`, `routes/web.php`, `config/seo.php`, `src/Contracts/*`, `src/Events/SubjectChanged.php`, `src/Registry/SeoSourceRegistry.php`, `src/Redirects/*`, `src/Settings/SeoSettings.php`).
+Source: https://github.com/Magna-CMS/Magna-SEO (`magna.json`, `src/SeoPlugin.php`, `routes/web.php`, `config/seo.php`, `src/Contracts/*`, `src/Events/SubjectChanged.php`, `src/Registry/SeoSourceRegistry.php`, `src/Redirects/*`, `src/Settings/SeoSettings.php`).
 
 ## 1. Manifest facts
 
@@ -39,7 +39,7 @@ Source of truth: `plugins-dev/magna/seo/` (`magna.json`, `src/SeoPlugin.php`, `r
 | `RegistersAdminResources::adminResources()` | `SeoRedirectResource`, `SeoNotFoundResource` |
 | `RegistersCommands::commands()` | eight `seo:*` commands (section 5) |
 
-Core wiring done in `boot()`: web routes loaded into the `web` group (win over a renderer's catch-all); `HandleSeoRedirects` pushed as **global** HTTP middleware unless config `seo.not_found.enabled === false`; listeners on core entry events (`EntryCreated/Updated/Deleted/Published/Unpublished`) -> `PurgeGeneratedFiles` and `PingIndexNow`; `WarnOnWeakPublish` on `EntryPublished`; `SeoMeta` saved/deleted and `SettingsSaved` for group `seo` purge generated files and fire core `PublicContentChanged::all('magna-cms/seo')` (when that class exists) so a page-caching renderer can flush; a queued weekly site scan scheduled from `seo.scan.schedule`.
+Core wiring done in `boot()`: web routes loaded into the `web` group (win over a renderer's catch-all); `HandleSeoRedirects` pushed as **global** HTTP middleware unless config `seo.not_found.enabled === false`; listeners on core entry events: `EntryCreated/Updated/Deleted/Published/Unpublished` -> `PurgeGeneratedFiles`; the same except `EntryCreated` -> `PingIndexNow`; `WarnOnWeakPublish` on `EntryPublished`; `SeoMeta` saved/deleted and `SettingsSaved` for group `seo` purge generated files and fire core `PublicContentChanged::all('magna-cms/seo')` (when that class exists) so a page-caching renderer can flush; a queued weekly site scan scheduled from `seo.scan.schedule`.
 
 ## 3. What SEO provides to other plugins and themes
 
@@ -101,7 +101,7 @@ Current limitation (verified in `SeoPlugin::register`): the check lists (`Conten
 
 ### 3.5 Delivery API decoration
 
-For entry payloads SEO sets `$payload['seo']` = `HeadPayload::toArray()` plus `head_html` (pre-rendered head tags). The mapper looks up the first present field from `config('seo.entry.*_fields')` (title/excerpt/body/image) and builds the URL from `seo.entry.url_patterns` (tokens `{type} {slug} {id} {locale} {year} {month} {day}`; default `'*' => '/{type}/{slug}'`). A content type with no pattern has no public URL and is treated as non-indexable.
+For entry payloads SEO sets `$payload['seo']` = `HeadPayload::toArray()` plus `head_html` (pre-rendered head tags). The mapper looks up the first present field from `config('seo.entry.*_fields')` (title/excerpt/body/image) and builds the URL from `seo.entry.url_patterns` (tokens `{type} {slug} {id} {locale} {year} {month} {day}`; default `'*' => '/{type}/{slug}'`). A content type with no pattern has no public URL and is treated as non-indexable. The delivery `seo` object does **not** apply per-entry overrides saved in the SEO panel (`SeoMeta`); only settings, type defaults and entry fields.
 
 ### 3.6 Blade / blocks / content types
 
@@ -162,10 +162,10 @@ Jobs: `RunSiteScanJob` (default queue, 1 try, 900 s timeout), `FlushIndexNowQueu
 | GET | `/sitemap-{source}.xml`, `/sitemap-{source}-{page}.xml` | `seo.sitemap.child`, `seo.sitemap.child.page` | `source` = registry handle (`[a-z0-9-]+`), `page` digits |
 | GET | `/llms.txt`, `/llms-full.txt` | `seo.llms.index`, `seo.llms.full` | Markdown map; gated by settings |
 | GET | `/favicon.ico`, `/apple-touch-icon.png` | `seo.favicon`, `seo.apple-touch-icon` | Redirect to the site icon, 404 if unset |
-| GET | `/seo/redirect-hint?path=` | `seo.redirect.hint` | `throttle:60,1`. For headless frontends. 422 if `path` missing; 404 `{"redirect":null}` if no rule; else `{"redirect":{"to":...,"status":...}}`. Does not count hits |
+| GET | `/seo/redirect-hint?path=` | `seo.redirect.hint` | Rate-limited. For headless frontends. 422 if `path` missing; 404 `{"redirect":null}` if no rule; else `{"redirect":{"to":...,"status":...}}`. Does not count hits |
 | GET | `/{key}.txt` | `seo.indexnow.key` | Key must match `[0-9a-f]{8,128}` and equal the configured key (constant-time compare) else 404 |
 
-There is no SEO REST API and no `routes/api.php`. Redirect behaviour: `HandleSeoRedirects` is global middleware that acts only on 404s (and `NotFoundHttpException`) of cacheable methods; a matching rule returns `redirect()->away(target, status)`, a 410 rule returns an empty 410, otherwise the 404 is logged (sampled, capped, evicted by least-recent). Rules are `exact` or `regex` (capture groups `$1..` substituted into the target), chains collapse up to `redirects.max_hops`, and a target is accepted only if it is a `/path` (not `//`) or an `http(s)` URL.
+There is no SEO REST API and no `routes/api.php` (although the manifest sets `provides.apiRoutes`). Redirect behaviour: `HandleSeoRedirects` is global middleware that acts only on 404s (and `NotFoundHttpException`) of cacheable methods; a matching rule returns `redirect()->away(target, status)`, a 410 rule returns an empty 410, otherwise the 404 is logged (sampled, capped, evicted by least-recent). Rules are `exact` or `regex` (capture groups `$1..` substituted into the target), chains collapse up to `redirects.max_hops`, and a target is accepted only if it is a `/path` (not `//`) or an `http(s)` URL.
 
 ## 7. Admin
 
@@ -188,7 +188,7 @@ Navigation group "SEO": pages `seo-dashboard`, `seo-content`, `seo-settings`, `s
 - Register handles lowercase, dash-separated, never ending in `-<number>`; never register the same handle twice without a `has()` check.
 - `chunk()` must stream in batches; never load the whole content set.
 - Dispatch `SubjectChanged` with an absolute URL, only when SEO exists; do not edit sitemap or llms output by hand.
-- Give redirect targets a literal `/path` prefix, including for regex rules that use capture groups.
+- Keep a literal path segment before any capture group in a redirect target.
 - Keep `seo_redirects` targets to `/path` or `https://` URLs; never store `javascript:` or `data:` targets.
 - Treat `search_console_*`, `bing_webmaster_api_key`, `crux_api_key` as secrets: never print, log, commit or document real values.
 - Do not assume you can add scan/analysis checks or schema factories from another plugin: there is no registration API.

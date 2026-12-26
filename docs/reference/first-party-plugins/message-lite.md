@@ -1,10 +1,10 @@
 # Message Lite plugin (`magna-cms/message-lite`)
 
-> Written against Magna core 1.7.x (SDK 1.9.x).
+> Verified against Magna core 1.7.6 and Plugin SDK 1.9.0 (2026-12-26), Message Lite plugin 1.3.0.
 
 Public surface of the first-party **Message Lite** plugin: plain-text conversations between users for any host plugin that needs them. Threads carry an opaque polymorphic context; who may read or write is decided by the host through a contract. Read this before opening threads from your plugin, binding rules, wiring push/email, or building a client against the API. Generic plugin mechanics: [`../plugin-runtime-and-distribution.md`](../plugin-runtime-and-distribution.md); API credentials: [`../api-credentials-and-app-connections.md`](../api-credentials-and-app-connections.md).
 
-Source of truth: `plugins-dev/magna/message-lite/` (`magna.json`, `src/MessageLitePlugin.php`, `routes/api.php`, `config/message-lite.php`, `src/Contracts/*`, `src/Services/*`, `src/Events/*`, `src/Http/*`, `docs/06-message-lite-developer-integration.md`).
+Source: https://github.com/Magna-CMS/message-lite (`magna.json`, `src/MessageLitePlugin.php`, `routes/api.php`, `config/message-lite.php`, `src/Contracts/*`, `src/Services/*`, `src/Events/*`, `src/Http/*`, `docs/06-message-lite-developer-integration.md`).
 
 ## 1. Manifest facts
 
@@ -24,7 +24,7 @@ Permission: `message-lite.threads.oversee` — read the moderation queue (`GET /
 
 | Contract | Contribution |
 |---|---|
-| `RegistersMediaSources::mediaSources()` | `AttachmentsMediaSource` — makes attachments visible to the media library as a count-only source (never opened there); permission `message-lite.threads.oversee` |
+| `RegistersMediaSources::mediaSources()` | `AttachmentsMediaSource` — lists attachments in the media library as a confidential source (never opened there); permission `message-lite.threads.oversee` |
 
 It also registers the broadcast channel `message-lite.conversation.{conversationId}` (authorised through the same `mayRead` path as HTTP), listens `MessageCreated -> QueueMessageDeliveries`, merges config `message-lite`, and defines a private local disk (default name `message-lite`, root `storage/app/message-lite`, no `url`) unless the site already defines a disk of that name. Routes are mounted by core at `/api/v1/message-lite` with the `api` middleware group; the plugin must not mount them again. The plugin has no admin pages, resources, commands, scheduled tasks, Blade components, blocks or content types.
 
@@ -98,7 +98,7 @@ Config `config/message-lite.php` (merged under `message-lite`):
 | `cors_origins` | `[]` | exact origins (`scheme://host[:port]`) allowed from a browser; empty = no CORS headers |
 | `presence.ttl_seconds` | `90` | online window after `POST /presence` (cache only) |
 | `broadcast` | `false` | enable real-time broadcast events |
-| `typing.throttle_seconds` | `3` | min gap between typing broadcasts (faster clients get 202 and nothing is sent) |
+| `typing.throttle_seconds` | see config | min gap between typing broadcasts (faster clients get 202 and nothing is sent) |
 | `push.enabled`, `.stale_after_failures` (5), `.body_limit` (120), `.queue` | `false`, ... | push delivery |
 | `email.enabled`, `.window_hours` (6), `.active_minutes` (15), `.action_url`, `.queue` | `false`, ... | offline email; `action_url` may contain `{conversation}` |
 
@@ -108,7 +108,7 @@ None registered; no scheduled tasks.
 
 ## 6. HTTP routes (prefix `/api/v1/message-lite`)
 
-Authentication: every route except the CORS preflight catch-all runs `AllowConfiguredOrigins` + `magna.api:management`, i.e. it requires a valid **management-scope** API token (or an `X-Magna-Key`/`X-Magna-Secret` pair with the same scope rules); delivery-scope tokens get 403. The token's user must be a `Magna\Users\User` (else 401). Rate limits below are per route. No route is unauthenticated apart from `OPTIONS`.
+Authentication: every route except the CORS preflight catch-all runs `AllowConfiguredOrigins` + `magna.api:management`, i.e. it requires a valid **management-scope** API token (or an `X-Magna-Key`/`X-Magna-Secret` pair with the same scope rules); delivery-scope tokens get 403. The token's user must be a `Magna\Users\User` (else 401). Some write routes are rate-limited. No route is unauthenticated apart from `OPTIONS`.
 
 | Method | URI | Name | Notes |
 |---|---|---|---|
@@ -120,12 +120,12 @@ Authentication: every route except the CORS preflight catch-all runs `AllowConfi
 | POST | `/conversations/{conversation}/read` | `conversations.read` | mark read |
 | POST | `/conversations/{conversation}/muted` | `conversations.muted` | body `muted` boolean |
 | GET | `/conversations/{conversation}/messages` | `messages.index` | `after`, `thread`, `include_replies`; **marks the thread read** |
-| POST | `/conversations/{conversation}/messages` | `messages.store` | `throttle:30,1`; `body` (max 5000, optional only when files attached), `reply_to_id`, `thread_root_id`, `client_id` (max 64, idempotent retry), `mentions[]` (max 50), `attachments[]` (files); 201 |
+| POST | `/conversations/{conversation}/messages` | `messages.store` | Rate-limited; `body` (max 5000, optional only when files attached), `reply_to_id`, `thread_root_id`, `client_id` (max 64, idempotent retry), `mentions[]` (max 50), `attachments[]` (files); 201 |
 | PATCH / DELETE | `/conversations/{conversation}/messages/{message}` | `messages.update` / `messages.destroy` | author only (403 otherwise); delete is a soft withdraw |
 | GET | `/conversations/{conversation}/messages/{message}/attachments/{attachment}` | `attachments.download` | `mayRead`; message and attachment ownership both verified (404); 410 if withdrawn; always `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` |
-| POST | `/conversations/{conversation}/messages/{message}/report` | `messages.report` | `throttle:20,1`; `reason` max 500; 422 for own message; first report wins; 202 |
+| POST | `/conversations/{conversation}/messages/{message}/report` | `messages.report` | Rate-limited; needs `mayRead`; `reason` max 500; 422 for own message; first report wins; 202 |
 | GET | `/reports` | `reports.index` | needs Gate `message-lite.threads.oversee` (403) |
-| POST | `/conversations/{conversation}/typing` | `typing` | `throttle:60,1`; needs `mayWrite`; 202 `{broadcast: bool}` |
+| POST | `/conversations/{conversation}/typing` | `typing` | Rate-limited; needs `mayWrite`; 202 `{broadcast: bool}` |
 | POST | `/presence` | `presence.heartbeat` | `{ttl_seconds}` |
 | GET | `/conversations/{conversation}/presence` | `presence.show` | `mayRead`; `{online: [...]}` |
 | POST | `/broadcasting/auth` | `broadcasting.auth` | 404 unless `broadcast` is on; channel must start `message-lite.conversation.` and pass `ConversationChannel::join` |
