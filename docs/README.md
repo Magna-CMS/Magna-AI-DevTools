@@ -60,6 +60,9 @@ marked **(Pages)** describe behaviour that needs the page-builder plugin
 - `core-development/guardrails-and-gates.md` — architecture tests, ratchets, gate layers
 - `core-development/public-api-and-releases.md` — API stability and the release process
 
+## Maintaining this package
+- `maintenance/harvest.md` — the harvest loop: how core changes and new lessons flow back into these docs
+
 ## Task skills
 `../resources/boost/skills/` holds one skill per task: plugin development,
 plugin testing, plugin publishing, theme development, core development.

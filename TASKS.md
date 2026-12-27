@@ -27,6 +27,10 @@ the PR that completes it.
 - [x] Core adoption: add `magna-cms/devtools` to core's `require-dev`. Done 2026-12-26: core PR #79 merged (`^0.1`, resolves v0.1.1). Note: core tracks no generated agent config (its agent instruction files are machine-local by repo policy), so `boost:install` output stays per machine — nothing to commit.
 - [x] Pickup proof: in a fresh Laravel/Magna project that requires the SDK + this package directly, run `php artisan boost:install`; confirm both packages are listed under third-party guidelines/skills and the five skills land in the agent's skills directory. Record the output in the PR.
 
+## Maintenance — standing, not a phase
+- [x] Harvest loop documented (`docs/maintenance/harvest.md`): after every core release, walk core's changes and new lessons into the docs, advance the blocking doc-lint CI pin to the new tag, one reviewed PR per harvest. CI keeps a single "Doc drift against core default branch" issue in sync with the advisory doc-lint entry.
+- [ ] First harvest due when core ships the release after 1.7.7: reword "enforced from core 1.7.8" to released behaviour, advance the CI pin from v1.7.6.
+
 ## Phase 2 — MCP + installer
 - [x] doc-lint script (`bin/doc-lint.php`, `composer doc-lint`) + CI job against core release v1.7.6 (blocking) and core's default branch (advisory, `continue-on-error`)
 - [ ] MCP server skeleton on `laravel/mcp`, local-env only

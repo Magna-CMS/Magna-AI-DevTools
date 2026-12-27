@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   check:
@@ -77,4 +78,40 @@ jobs:
           coverage: none
 
       - name: Lint cited paths, classes and commands
-        run: php bin/doc-lint.php _ref/core --sdk=_ref/sdk --pages=_ref/pages
+        id: lint
+        run: |
+          set +e
+          php bin/doc-lint.php _ref/core --sdk=_ref/sdk --pages=_ref/pages | tee lint-output.txt
+          code=${PIPESTATUS[0]}
+          echo "exit=$code" >> "$GITHUB_OUTPUT"
+          exit $code
+
+      # The advisory entry swallows its failure (continue-on-error), which
+      # makes drift invisible. Keep exactly one open issue mirroring its
+      # state: (re)write it on a miss, close it when the lint is green again.
+      # Push events only, so PR runs cannot churn the issue.
+      - name: Report doc drift against the default branch
+        if: always() && matrix.core.advisory && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINT_EXIT: ${{ steps.lint.outputs.exit }}
+        run: |
+          title='Doc drift against core default branch'
+          number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            --jq "first(.[] | select(.title == \"$title\")) | .number // empty")
+          if [ "${LINT_EXIT:-1}" != "0" ]; then
+            {
+              echo 'The advisory doc-lint run against core'\''s default branch reports misses. Run the harvest loop (`docs/maintenance/harvest.md`).'
+              echo
+              echo '```'
+              head -50 lint-output.txt
+              echo '```'
+            } > body.md
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file body.md
+            else
+              gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
+            fi
+          elif [ -n "$number" ]; then
+            gh issue close "$number" --repo "$GITHUB_REPOSITORY" --comment 'Doc lint against the default branch is green again.'
+          fi
