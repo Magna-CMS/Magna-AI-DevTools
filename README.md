@@ -12,6 +12,35 @@ installed, you can describe a plugin, theme, core change or app integration in
 plain language and your agent builds it the Magna way, validates it with
 Magna's own tooling, and prepares it for distribution.
 
+## Why
+
+Magna is young: AI models have almost no Magna code in their training data,
+and its conventions — the plugin manifest, its own role system, the delivery
+API's key pairs, the Filament 5 admin — are not guessable from general Laravel
+knowledge. An agent without this package improvises: it writes code for
+packages Magna doesn't use, invents manifest fields and hand-rolls what the
+SDK already provides. With it installed, the agent:
+
+- **scaffolds correctly the first time** — real commands
+  (`magna:plugin:make`), a valid `magna.json`, the actual SDK contracts;
+- **validates its own work** — the skills instruct it to run
+  `magna:plugin:validate`, `magna:plugin:doctor`, `magna:theme:check` and
+  `magna:block:check` before calling anything done;
+- **avoids known traps** — `docs/pitfalls/` catalogues real failure modes
+  (zip path separators, manifest/tag version mismatch, stale plugin records)
+  so you don't rediscover them;
+- **integrates from outside** — the delivery and management API references
+  cover key-pair headers, caching, pagination and preview tokens for headless
+  frontends and app integrations;
+- **contributes to core safely** — the `magna-core-development` skill carries
+  core's architecture rules and definition of done;
+- **ships marketplace-ready plugins** — the publishing skill walks the
+  quality kit and release checklist.
+
+Current scope: this release is knowledge (docs, guidelines, skills) — the
+agent runs Magna's artisan tooling itself. The [roadmap](#roadmap) adds an
+MCP server that turns these capabilities into structured tool calls.
+
 ## What you get
 
 - **AI documentation** (`docs/`) — Magna architecture, plugin development,
