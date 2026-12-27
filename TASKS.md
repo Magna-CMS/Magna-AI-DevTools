@@ -23,8 +23,8 @@ the PR that completes it.
 - [x] Tag `v0.1.0`; register package on Packagist (owner action: needs the Magna Packagist account). Done 2026-12-26: `magna-cms/devtools` 0.1.0 is live; core adds it in `require-dev` as `^0.1`.
 
 ### Distribution
-- [ ] SDK copy: add `resources/boost/guidelines/core.blade.php` + `resources/boost/skills/` to `Magna-CMS/Magna-Plugin-SDK` (additive, no code change), plus a script in this repo `bin/sync-to-sdk.php` that copies them. Release as an SDK patch.
-- [ ] Core adoption: add `magna-cms/devtools` to core's `require-dev` (core's composer.json has local modifications on the owner's machine — the owner applies this change), then run `php artisan boost:install` in core and commit the generated agent config the project already tracks.
+- [x] SDK copy: add `resources/boost/guidelines/core.blade.php` + `resources/boost/skills/` to `Magna-CMS/Magna-Plugin-SDK` (additive, no code change), plus a script in this repo `bin/sync-to-sdk.php` that copies them. Release as an SDK patch. Done 2026-12-26: SDK PR #4 merged, tagged v1.9.1; `composer sync-check` passes.
+- [x] Core adoption: add `magna-cms/devtools` to core's `require-dev`. Done 2026-12-26: core PR #79 merged (`^0.1`, resolves v0.1.1). Note: core tracks no generated agent config (its agent instruction files are machine-local by repo policy), so `boost:install` output stays per machine — nothing to commit.
 - [x] Pickup proof: in a fresh Laravel/Magna project that requires the SDK + this package directly, run `php artisan boost:install`; confirm both packages are listed under third-party guidelines/skills and the five skills land in the agent's skills directory. Record the output in the PR.
 
 ## Phase 2 — MCP + installer
